@@ -1,0 +1,96 @@
+:root {
+  --biru: #1a2fd6;
+  --biru-tua: #0f1c80;
+  --kuning: #ffe600;
+  --latar: #f2f4fa;
+  --teks: #1b1f3b;
+  --teks-redup: #5a6082;
+  --garis: #d5d9ea;
+  --merah: #b3261e;
+  --merah-latar: #fdeceb;
+  --info-latar: #e8edff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--teks);
+  background: var(--latar);
+  line-height: 1.5;
+}
+:focus-visible { outline: 3px solid var(--kuning); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* ---------- Halaman login ---------- */
+.halaman-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--biru-tua);
+}
+.kartu-login {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 28px;
+  background: #fff;
+  border-radius: 12px;
+  border-top: 6px solid var(--kuning);
+}
+.kartu-login img { display: block; width: 96px; height: auto; margin: 0 auto 16px; }
+.kartu-login h1 { margin: 0 0 4px; font-size: 1.4rem; text-align: center; color: var(--biru-tua); }
+.kartu-login .sub { margin: 0 0 24px; text-align: center; color: var(--teks-redup); font-size: .95rem; }
+label { display: block; margin: 0 0 6px; font-weight: 600; font-size: .95rem; }
+input {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  font: inherit;
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+}
+input:focus-visible { outline-color: var(--biru); border-color: var(--biru); }
+button {
+  width: 100%;
+  min-height: 46px;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: var(--biru);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--biru-tua); }
+button:disabled { opacity: .7; cursor: wait; }
+.pesan { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; font-size: .95rem; }
+.pesan-galat { color: var(--merah); background: var(--merah-latar); }
+.pesan-info { color: var(--biru-tua); background: var(--info-latar); }
+
+/* ---------- Halaman utama ---------- */
+.bilah {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  color: #fff;
+  background: var(--biru-tua);
+  border-bottom: 4px solid var(--kuning);
+}
+.bilah img { width: 40px; height: auto; }
+.bilah .judul { flex: 1; font-weight: 700; line-height: 1.2; }
+.bilah .pengguna { font-size: .9rem; text-align: right; }
+.bilah button { width: auto; min-height: 40px; padding: 0 16px; color: var(--biru-tua); background: var(--kuning); }
+.bilah button:hover:not(:disabled) { background: #fff; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 20px; }
+.kartu { padding: 20px 24px; margin-bottom: 20px; background: #fff; border: 1px solid var(--garis); border-radius: 10px; }
+.kartu h2 { margin: 0 0 12px; font-size: 1.1rem; }
+dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; margin: 0; }
+dt { color: var(--teks-redup); }
+dd { margin: 0; font-weight: 600; word-break: break-word; }
+@media (max-width: 520px) {
+  .bilah { flex-wrap: wrap; }
+  .bilah .pengguna { display: none; }
+}

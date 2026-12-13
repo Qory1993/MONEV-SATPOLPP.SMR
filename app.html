@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-MONEV SATPOL PP Kota Samarinda</title>
+  <link rel="icon" type="image/png" href="logo-satpol-pp.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bilah">
+    <img src="logo-satpol-pp.png" alt="Logo Satpol PP Kota Samarinda">
+    <div class="judul">E-MONEV SATPOL PP<br>Kota Samarinda</div>
+    <div class="pengguna">Masuk sebagai <strong id="nama-pengguna">-</strong></div>
+    <button id="tombol-keluar" type="button">Keluar</button>
+  </header>
+
+  <main>
+    <p id="memuat">Memeriksa sesi Anda...</p>
+
+    <div id="konten" hidden>
+      <section class="kartu">
+        <h2>Anda berhasil masuk</h2>
+        <dl>
+          <dt>Nama</dt><dd id="info-nama">-</dd>
+          <dt>Email</dt><dd id="info-email">-</dd>
+          <dt>Peran</dt><dd id="info-peran">-</dd>
+          <dt>Unit kerja</dt><dd id="info-unit">-</dd>
+        </dl>
+      </section>
+      <section class="kartu">
+        <h2>Menu aplikasi</h2>
+        <p>Menu dashboard, master data, dan input realisasi akan ditambahkan pada tahap berikutnya.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
