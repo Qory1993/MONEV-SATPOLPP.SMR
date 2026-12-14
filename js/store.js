@@ -1,0 +1,336 @@
+/**
+ * Data Store & Backend API Client
+ * Mendukung Mode Lokal (Demo / Offline-first via localStorage)
+ * dan Mode Online (Google Apps Script Web App API + Google Sheets + Google Drive)
+ */
+window.Store = (() => {
+  let db = null;
+  let session = null;
+  let gasUrl = localStorage.getItem(APP_CONFIG.GAS_URL_KEY) || APP_CONFIG.DEFAULT_GAS_URL || '';
+  const pendingMutations = new Set();
+
+  function uid(prefix) {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+  }
+
+  function nowISO() {
+    return new Date().toISOString();
+  }
+
+  function isOnlineMode() {
+    return Boolean(gasUrl && gasUrl.trim().startsWith('http'));
+  }
+
+  function getGasUrl() {
+    return gasUrl;
+  }
+
+  function setGasUrl(url) {
+    gasUrl = (url || '').trim();
+    if (gasUrl) {
+      localStorage.setItem(APP_CONFIG.GAS_URL_KEY, gasUrl);
+    } else {
+      localStorage.removeItem(APP_CONFIG.GAS_URL_KEY);
+    }
+  }
+
+  function loadLocalDB() {
+    try {
+      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.MASTER_INDIKATOR) return parsed;
+      }
+    } catch (e) {
+      console.warn('Gagal membaca storage lokal, menggunakan seed data:', e);
+    }
+    const seeded = SeedData.createInitialDB();
+    saveLocalDB(seeded);
+    return seeded;
+  }
+
+  function saveLocalDB(data) {
+    db = data || db;
+    localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(db));
+  }
+
+  function resetLocalDemo() {
+    db = SeedData.createInitialDB();
+    saveLocalDB(db);
+    return db;
+  }
+
+  function restoreSession() {
+    try {
+      const raw = localStorage.getItem(APP_CONFIG.SESSION_KEY);
+      if (raw) {
+        session = JSON.parse(raw);
+        return session;
+      }
+    } catch (e) {
+      session = null;
+    }
+    return null;
+  }
+
+  function saveSession(sess) {
+    session = sess;
+    if (sess) {
+      localStorage.setItem(APP_CONFIG.SESSION_KEY, JSON.stringify(sess));
+    } else {
+      localStorage.removeItem(APP_CONFIG.SESSION_KEY);
+    }
+  }
+
+  function getSession() {
+    return session;
+  }
+
+  function getDB() {
+    if (!db) db = loadLocalDB();
+    return db;
+  }
+
+  /**
+   * Memanggil Google Apps Script Web App API menggunakan text/plain
+   * agar tidak memicu CORS preflight OPTIONS yang tidak didukung GAS.
+   */
+  async function callGAS(action, payload = {}) {
+    if (!isOnlineMode()) throw new Error('URL Backend GAS belum dikonfigurasi.');
+    const body = JSON.stringify({
+      action,
+      token: session?.token || '',
+      payload
+    });
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: Gagal terhubung ke Google Apps Script.`);
+    }
+    const json = await res.json();
+    if (!json.ok) {
+      throw new Error(json.error || 'Terjadi kesalahan pada server GAS.');
+    }
+    return json.data;
+  }
+
+  async function login(username, password) {
+    if (isOnlineMode()) {
+      const data = await callGAS('login', { username, password });
+      saveSession({
+        token: data.token,
+        user: data.user,
+        mode: 'GAS'
+      });
+      await fetchBootstrap();
+      return session;
+    }
+
+    const state = getDB();
+    const user = state.USERS.find(
+      u => u.username.toLowerCase() === String(username).trim().toLowerCase()
+    );
+    if (!user) throw new Error('Username tidak ditemukan.');
+    if (!user.aktif) throw new Error('Akun Anda berstatus nonaktif. Hubungi Admin.');
+    if (user.password_demo && user.password_demo !== password) {
+      throw new Error('Kata sandi salah.');
+    }
+
+    const sess = {
+      token: uid('SESS'),
+      user: {
+        id: user.id,
+        username: user.username,
+        nama: user.nama,
+        role: user.role,
+        unit_id: user.unit_id,
+        pejabat_id: user.pejabat_id,
+        akses_indikator_ids: user.akses_indikator_ids || []
+      },
+      mode: 'LOCAL'
+    };
+    saveSession(sess);
+    logAudit('LOGIN', 'USERS', user.id, `Pengguna ${user.username} masuk ke aplikasi (Mode Lokal).`);
+    return sess;
+  }
+
+  async function logout() {
+    if (isOnlineMode() && session?.token) {
+      try { await callGAS('logout', {}); } catch (_) {}
+    } else if (session?.user) {
+      logAudit('LOGOUT', 'USERS', session.user.id, `Pengguna ${session.user.username} keluar dari aplikasi.`);
+    }
+    saveSession(null);
+  }
+
+  async function fetchBootstrap() {
+    if (isOnlineMode()) {
+      const data = await callGAS('bootstrap', {});
+      db = data;
+      saveLocalDB(db);
+      return db;
+    }
+    return getDB();
+  }
+
+  function logAudit(aksi, entitas, entitasId, ringkasan) {
+    const state = getDB();
+    const u = session?.user;
+    state.AUDIT_LOG = state.AUDIT_LOG || [];
+    state.AUDIT_LOG.unshift({
+      id: uid('AUD'),
+      waktu: nowISO(),
+      user_id: u?.id || 'SYSTEM',
+      user_nama: u?.nama || 'System',
+      aksi,
+      entitas,
+      entitas_id: entitasId || '',
+      ringkasan
+    });
+    if (state.AUDIT_LOG.length > 500) {
+      state.AUDIT_LOG = state.AUDIT_LOG.slice(0, 500);
+    }
+    saveLocalDB(state);
+  }
+
+  /**
+   * Wrapper mutasi terproteksi lock key agar mencegah duplikasi submit berulang (PRD 12.2)
+   */
+  async function mutate(lockKey, actionName, gasPayload, localHandler) {
+    if (pendingMutations.has(lockKey)) {
+      throw new Error('Permintaan sedang diproses, mohon tunggu sebentar.');
+    }
+    pendingMutations.add(lockKey);
+    try {
+      if (isOnlineMode()) {
+        const res = await callGAS(actionName, gasPayload);
+        await fetchBootstrap();
+        return res;
+      }
+      const state = getDB();
+      const result = await localHandler(state);
+      saveLocalDB(state);
+      return result;
+    } finally {
+      pendingMutations.delete(lockKey);
+    }
+  }
+
+  // Helper RBAC & Cakupan Indikator
+  function getCurrentUser() {
+    return session?.user || null;
+  }
+
+  function hasRole(...roles) {
+    return Boolean(session?.user && roles.includes(session.user.role));
+  }
+
+  function getActivePJRecord(indikatorId) {
+    const state = getDB();
+    return (state.PENANGGUNG_JAWAB || []).find(p => p.indikator_id === indikatorId && p.aktif) || null;
+  }
+
+  function getIndicatorUnitId(indikator) {
+    const state = getDB();
+    const pj = getActivePJRecord(indikator.id);
+    if (pj?.unit_id) return pj.unit_id;
+    if (indikator.jenis === 'PROGRAM') {
+      return state.PROGRAM.find(p => p.id === indikator.objek_id)?.unit_id || '';
+    }
+    if (indikator.jenis === 'KEGIATAN') {
+      return state.KEGIATAN.find(k => k.id === indikator.objek_id)?.unit_id || '';
+    }
+    if (indikator.jenis === 'SUBKEGIATAN') {
+      return state.SUBKEGIATAN.find(s => s.id === indikator.objek_id)?.unit_id || '';
+    }
+    return '';
+  }
+
+  function canAccessIndicatorForInput(indikator) {
+    const u = getCurrentUser();
+    if (!u) return false;
+    if (u.role === 'SUBBAG_PROGRAM' || u.role === 'ADMIN') return true;
+    if (u.role === 'PJ_INDIKATOR') {
+      const pj = getActivePJRecord(indikator.id);
+      if (pj && u.pejabat_id && pj.pejabat_id === u.pejabat_id) return true;
+      if (pj && pj.unit_id && pj.unit_id === u.unit_id) return true;
+      return false;
+    }
+    if (u.role === 'OPERATOR') {
+      if (Array.isArray(u.akses_indikator_ids) && u.akses_indikator_ids.length > 0) {
+        return u.akses_indikator_ids.includes(indikator.id);
+      }
+      return getIndicatorUnitId(indikator) === u.unit_id;
+    }
+    return false;
+  }
+
+  function getObjectName(indikator) {
+    const state = getDB();
+    if (indikator.jenis === 'IKU') {
+      const o = state.TUJUAN.find(x => x.id === indikator.objek_id);
+      return o ? `${o.kode} · ${o.nama}` : '-';
+    }
+    if (indikator.jenis === 'IKD') {
+      const o = state.SASARAN.find(x => x.id === indikator.objek_id);
+      return o ? `${o.kode} · ${o.nama}` : '-';
+    }
+    if (indikator.jenis === 'IKK') return 'Berdiri Sendiri (IKK)';
+    if (indikator.jenis === 'PROGRAM') {
+      const o = state.PROGRAM.find(x => x.id === indikator.objek_id);
+      return o ? `${o.kode} · ${o.nama}` : '-';
+    }
+    if (indikator.jenis === 'KEGIATAN') {
+      const o = state.KEGIATAN.find(x => x.id === indikator.objek_id);
+      return o ? `${o.kode} · ${o.nama}` : '-';
+    }
+    if (indikator.jenis === 'SUBKEGIATAN') {
+      const o = state.SUBKEGIATAN.find(x => x.id === indikator.objek_id);
+      return o ? `${o.kode} · ${o.nama}` : '-';
+    }
+    return '-';
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        const base64 = result.includes(',') ? result.split(',')[1] : result;
+        resolve(base64);
+      };
+      reader.onerror = () => reject(new Error('Gagal membaca file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  return {
+    uid,
+    nowISO,
+    isOnlineMode,
+    getGasUrl,
+    setGasUrl,
+    getDB,
+    saveLocalDB,
+    resetLocalDemo,
+    restoreSession,
+    saveSession,
+    getSession,
+    getCurrentUser,
+    hasRole,
+    login,
+    logout,
+    fetchBootstrap,
+    callGAS,
+    mutate,
+    logAudit,
+    getActivePJRecord,
+    getIndicatorUnitId,
+    canAccessIndicatorForInput,
+    getObjectName,
+    fileToBase64
+  };
+})();

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" role="img" aria-label="Logo Satpol PP Polisi Pamong Praja Praja Wibawa 1950">
+  <defs>
+    <path id="pp-arc-top" d="M 113.5 178 A 86.5 86.5 0 1 1 286.5 178" />
+    <path id="pp-arc-bot" d="M 138 318 Q 200 338 262 318" />
+    <g id="pp-spoke">
+      <path d="M 194.5 178 L 194.5 72 C 194.5 68 197 67 197 64 C 193.5 60 193 50 200 47 C 207 50 206.5 60 203 64 C 203 67 205.5 68 205.5 72 L 205.5 178 Z" fill="#fff200" stroke="#262626" stroke-width="2.4" stroke-linejoin="round"/>
+    </g>
+    <g id="pp-petal">
+      <path d="M 200 178 L 178.8 148.9 C 166 135 178 122 194 121 Q 198 120 200 116 Q 202 120 206 121 C 222 122 234 135 221.2 148.9 Z" fill="#fff200" stroke="#262626" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="200" y1="163" x2="200" y2="128" stroke="#262626" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <!-- Perisai Bertakik (Hitam - Kuning - Hitam - Biru Royal) -->
+  <path d="M 105 18 L 295 18 Q 295 64 344 64 L 344 246 C 344 338 272 398 200 422 C 128 398 56 338 56 246 L 56 64 Q 105 64 105 18 Z" fill="none" stroke="#262626" stroke-width="20" stroke-linejoin="miter"/>
+  <path d="M 105 18 L 295 18 Q 295 64 344 64 L 344 246 C 344 338 272 398 200 422 C 128 398 56 338 56 246 L 56 64 Q 105 64 105 18 Z" fill="none" stroke="#fff200" stroke-width="11" stroke-linejoin="miter"/>
+  <path d="M 105 18 L 295 18 Q 295 64 344 64 L 344 246 C 344 338 272 398 200 422 C 128 398 56 338 56 246 L 56 64 Q 105 64 105 18 Z" fill="#000aff" stroke="#262626" stroke-width="3.5" stroke-linejoin="miter"/>
+
+  <!-- Kemudi Kapal (8 Jari-jari) -->
+  <g>
+    <use href="#pp-spoke" transform="rotate(0 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(45 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(90 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(135 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(180 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(225 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(270 200 178)"/>
+    <use href="#pp-spoke" transform="rotate(315 200 178)"/>
+  </g>
+
+  <!-- Cincin Putih Berbingkai Merah -->
+  <circle cx="200" cy="178" r="93" fill="none" stroke="#ee1c25" stroke-width="26"/>
+  <circle cx="200" cy="178" r="93" fill="none" stroke="#ffffff" stroke-width="21"/>
+
+  <!-- Teks POLISI PAMONG PRAJA -->
+  <text fill="#ee1c25" font-family="'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="0.8">
+    <textPath href="#pp-arc-top" startOffset="50%" text-anchor="middle">POLISI PAMONG PRAJA</textPath>
+  </text>
+
+  <!-- Kapas (Kiri) -->
+  <path d="M 108 168 A 93 93 0 0 0 212 270" fill="none" stroke="#15803d" stroke-width="2.2" stroke-linecap="round"/>
+  <g>
+    <circle cx="109" cy="197" r="4.2" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 105 198 Q 109 203 113 198" fill="#16a34a"/>
+    <circle cx="115" cy="216" r="4.3" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 111 217 Q 115 222 119 217" fill="#16a34a"/>
+    <circle cx="125" cy="233" r="4.3" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 121 234 Q 125 239 129 234" fill="#16a34a"/>
+    <circle cx="138" cy="247" r="4.3" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 134 248 Q 138 253 142 248" fill="#16a34a"/>
+    <circle cx="154" cy="259" r="4.3" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 150 260 Q 154 265 158 260" fill="#16a34a"/>
+    <circle cx="171" cy="266" r="4.2" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 167 267 Q 171 272 175 267" fill="#16a34a"/>
+    <circle cx="187" cy="270" r="4" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+    <path d="M 183 271 Q 187 275 191 271" fill="#16a34a"/>
+  </g>
+
+  <!-- Padi (Kanan) -->
+  <path d="M 292 168 A 93 93 0 0 1 188 270" fill="none" stroke="#262626" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#fff200" stroke="#262626" stroke-width="0.9">
+    <ellipse cx="291" cy="197" rx="2.6" ry="5.5" transform="rotate(14 291 197)"/>
+    <ellipse cx="287" cy="210" rx="2.6" ry="5.5" transform="rotate(24 287 210)"/>
+    <ellipse cx="282" cy="222" rx="2.6" ry="5.5" transform="rotate(34 282 222)"/>
+    <ellipse cx="275" cy="233" rx="2.6" ry="5.5" transform="rotate(42 275 233)"/>
+    <ellipse cx="267" cy="243" rx="2.6" ry="5.5" transform="rotate(50 267 243)"/>
+    <ellipse cx="257" cy="251" rx="2.6" ry="5.5" transform="rotate(58 257 251)"/>
+    <ellipse cx="247" cy="259" rx="2.6" ry="5.5" transform="rotate(66 247 259)"/>
+    <ellipse cx="235" cy="264" rx="2.5" ry="5.2" transform="rotate(74 235 264)"/>
+    <ellipse cx="222" cy="268" rx="2.5" ry="5.2" transform="rotate(82 222 268)"/>
+    <ellipse cx="211" cy="270" rx="2.3" ry="4.8" transform="rotate(88 211 270)"/>
+  </g>
+
+  <!-- Ikatan Hijau Padi & Kapas -->
+  <g fill="#16a34a">
+    <rect x="193" y="265" width="2.2" height="11" rx="1"/>
+    <rect x="196.5" y="265" width="2.2" height="11" rx="1"/>
+    <rect x="200" y="265" width="2.2" height="11" rx="1"/>
+    <rect x="203.5" y="265" width="2.2" height="11" rx="1"/>
+    <rect x="207" y="265" width="2.2" height="11" rx="1"/>
+  </g>
+
+  <!-- Bunga Melati Kuning (5 Kelopak) -->
+  <g>
+    <use href="#pp-petal" transform="rotate(0 200 178)"/>
+    <use href="#pp-petal" transform="rotate(72 200 178)"/>
+    <use href="#pp-petal" transform="rotate(144 200 178)"/>
+    <use href="#pp-petal" transform="rotate(216 200 178)"/>
+    <use href="#pp-petal" transform="rotate(288 200 178)"/>
+  </g>
+  <circle cx="200" cy="178" r="15" fill="#fff200" stroke="#262626" stroke-width="2.6"/>
+  <circle cx="200" cy="178" r="8.2" fill="#262626"/>
+
+  <!-- Pita Kuning PRAJA WIBAWA -->
+  <path d="M 142 301 C 115 294 92 278 78 264 L 93 283 L 70 286 C 88 306 112 322 138 331 Z" fill="#fff200" stroke="#ee1c25" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M 258 301 C 285 294 308 278 322 264 L 307 283 L 330 286 C 312 306 288 322 262 331 Z" fill="#fff200" stroke="#ee1c25" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M 134 294 Q 200 314 266 294 L 260 330 Q 200 350 140 330 Z" fill="#fff200" stroke="#ee1c25" stroke-width="2.6" stroke-linejoin="round"/>
+  <text fill="#ee1c25" font-family="Impact, 'Arial Black', Arial, sans-serif" font-size="18" font-weight="900" letter-spacing="0.8">
+    <textPath href="#pp-arc-bot" startOffset="50%" text-anchor="middle">PRAJA WIBAWA</textPath>
+  </text>
+
+  <!-- Tahun 1950 -->
+  <text x="200" y="384" text-anchor="middle" fill="#ff0000" font-family="Impact, 'Arial Black', Arial, sans-serif" font-size="38" font-weight="900" letter-spacing="1">1950</text>
+</svg>
