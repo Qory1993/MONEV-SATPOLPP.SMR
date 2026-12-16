@@ -10,7 +10,7 @@ window.ViewsCore = (() => {
     masterSearch: '',
     realFilterStatus: 'ALL',
     verifFilter: 'QUEUE',
-    lapTab: 'IKU_IKD_IKK',
+    lapTab: 'IKU_IKK',
     lapOnlyVerified: false,
     lapUnit: '',
     lapPJ: ''
@@ -230,7 +230,7 @@ window.ViewsCore = (() => {
   }
 
   // =========================================================================
-  // 2. MASTER INDIKATOR (IKU, IKD, IKK, Program, Kegiatan, Subkegiatan)
+  // 2. MASTER INDIKATOR (IKU Tujuan, IKU Sasaran, IKK, Program, Kegiatan, Subkegiatan)
   // =========================================================================
   function renderMasterIndikator() {
     const db = Store.getDB();
@@ -332,6 +332,8 @@ window.ViewsCore = (() => {
     const db = Store.getDB();
     if (jenis === 'IKK') return '<option value="">Berdiri Sendiri (Tidak melekat pada hierarki)</option>';
     const map = {
+      IKU_TUJUAN: db.TUJUAN,
+      IKU_SASARAN: db.SASARAN,
       IKU: db.TUJUAN,
       IKD: db.SASARAN,
       PROGRAM: db.PROGRAM,
@@ -351,8 +353,9 @@ window.ViewsCore = (() => {
 
   function openIndikatorModal(id = null) {
     const db = Store.getDB();
-    const ind = id ? db.MASTER_INDIKATOR.find(x => x.id === id) : {
-      kode: '', nama: '', jenis: 'IKU', objek_id: '', satuan: '%',
+    const rawInd = id ? db.MASTER_INDIKATOR.find(x => x.id === id) : null;
+    const ind = rawInd ? { ...rawInd, jenis: Store.normalizeJenisIndikator(rawInd, db) } : {
+      kode: '', nama: '', jenis: 'IKU_TUJUAN', objek_id: '', satuan: '%',
       metode_hitung: 'MAXIMIZE', presisi_desimal: 2, batas_min: 0, batas_max: 100,
       aturan_pembulatan: 'round', definisi: '', sumber_data: '', dokumen_kinerja: '', keterangan: ''
     };
@@ -1635,8 +1638,8 @@ window.ViewsCore = (() => {
     const db = Store.getDB();
     const tahun = App.state.tahun;
     const periodeId = App.state.periodeId;
-    const allowedJenis = localState.lapTab === 'IKU_IKD_IKK'
-      ? ['IKU', 'IKD', 'IKK']
+    const allowedJenis = ['IKU_IKK', 'IKU_IKD_IKK'].includes(localState.lapTab)
+      ? ['IKU_TUJUAN', 'IKU_SASARAN', 'IKU', 'IKD', 'IKK']
       : ['PROGRAM', 'KEGIATAN', 'SUBKEGIATAN'];
 
     return db.MASTER_INDIKATOR.filter(ind => allowedJenis.includes(ind.jenis)).map(ind => {
@@ -1669,7 +1672,7 @@ window.ViewsCore = (() => {
         <div class="flex flex-wrap items-center justify-between gap-3 no-print">
           <div>
             <h1 class="text-lg font-bold text-slate-800">Rekapitulasi &amp; Pelaporan Kinerja</h1>
-            <p class="text-xs text-slate-500">Laporan terpisah antara IKU/IKD/IKK dan Program/Kegiatan/Subkegiatan, dengan pemisahan status verifikasi.</p>
+            <p class="text-xs text-slate-500">Laporan terpisah antara IKU/IKK dan Program/Kegiatan/Subkegiatan, dengan pemisahan status verifikasi.</p>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="ViewsCore.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Ekspor Excel</button>
@@ -1679,7 +1682,7 @@ window.ViewsCore = (() => {
 
         <div class="card-esakip p-4 flex flex-wrap items-center justify-between gap-3 no-print">
           <div class="flex items-center gap-5">
-            <button type="button" onclick="ViewsCore.setLapFilter('lapTab', 'IKU_IKD_IKK')" class="tab-btn ${localState.lapTab === 'IKU_IKD_IKK' ? 'active' : ''}">Rekap IKU, IKD &amp; IKK</button>
+            <button type="button" onclick="ViewsCore.setLapFilter('lapTab', 'IKU_IKK')" class="tab-btn ${['IKU_IKK', 'IKU_IKD_IKK'].includes(localState.lapTab) ? 'active' : ''}">Rekap IKU &amp; IKK</button>
             <button type="button" onclick="ViewsCore.setLapFilter('lapTab', 'PRG_KEG_SUB')" class="tab-btn ${localState.lapTab === 'PRG_KEG_SUB' ? 'active' : ''}">Rekap Program, Kegiatan &amp; Subkegiatan</button>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -1701,7 +1704,7 @@ window.ViewsCore = (() => {
         <!-- Printable Official Report Card -->
         <div class="card-esakip p-6 print-doc">
           <div class="flex items-center gap-4 border-b-2 border-slate-800 pb-3 mb-4">
-            <img src="assets/logo-satpol-pp.svg" alt="Logo" class="w-14 h-14 shrink-0" />
+            <img src="${UI.esc(Store.getSafeLogoUrl(set.logo_kop))}" alt="Logo KOP" class="w-14 h-14 object-contain shrink-0" />
             <div class="flex-1 text-center">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-600">${UI.esc(set.nama_pemda)}</div>
               <div class="text-base font-extrabold uppercase text-slate-900">${UI.esc(set.nama_opd)}</div>
@@ -1711,7 +1714,7 @@ window.ViewsCore = (() => {
 
           <div class="text-center mb-4">
             <div class="text-sm font-bold uppercase text-slate-900">
-              ${localState.lapTab === 'IKU_IKD_IKK' ? 'REKAPITULASI CAPAIAN IKU, IKD, DAN IKK' : 'REKAPITULASI CAPAIAN INDIKATOR PROGRAM, KEGIATAN, DAN SUBKEGIATAN'}
+              ${['IKU_IKK', 'IKU_IKD_IKK'].includes(localState.lapTab) ? 'REKAPITULASI CAPAIAN IKU DAN IKK' : 'REKAPITULASI CAPAIAN INDIKATOR PROGRAM, KEGIATAN, DAN SUBKEGIATAN'}
             </div>
             <div class="text-xs text-slate-600">Periode: ${UI.esc(periodeObj?.nama || '-')} Tahun Anggaran ${tahun} · ${localState.lapOnlyVerified ? 'Data Terverifikasi Resmi' : 'Mencakup Seluruh Status (Terverifikasi & Belum Terverifikasi)'}</div>
           </div>
@@ -1736,7 +1739,7 @@ window.ViewsCore = (() => {
                 ${rows.length ? rows.map((r, idx) => `
                   <tr>
                     <td class="text-center">${idx + 1}</td>
-                    <td class="font-mono whitespace-nowrap">${UI.esc(r.ind.kode)}<br><span class="text-[10px] text-slate-500">${UI.esc(r.ind.jenis)}</span></td>
+                    <td class="font-mono whitespace-nowrap">${UI.esc(r.ind.kode)}<br><span class="text-[10px] text-slate-500">${UI.esc(APP_CONFIG.JENIS_INDIKATOR.find(j => j.code === r.ind.jenis)?.short || r.ind.jenis)}</span></td>
                     <td><strong>${UI.esc(r.ind.nama)}</strong><div class="text-[10.5px] text-slate-500">${UI.esc(Store.getObjectName(r.ind))}</div></td>
                     <td>${UI.esc(r.pj?.nama || '-')}<div class="text-[10.5px] text-slate-500">${UI.esc(r.unit?.singkatan || '-')}</div></td>
                     <td class="text-center">${UI.esc(r.ind.satuan)}</td>
@@ -1779,7 +1782,7 @@ window.ViewsCore = (() => {
     const rows = getReportRows().map((r, idx) => ({
       No: idx + 1,
       Kode: r.ind.kode,
-      Klasifikasi: r.ind.jenis,
+      Klasifikasi: APP_CONFIG.JENIS_INDIKATOR.find(j => j.code === r.ind.jenis)?.label || r.ind.jenis,
       Indikator: r.ind.nama,
       Objek_Melekat: Store.getObjectName(r.ind),
       Unit_Kerja: r.unit?.nama || '-',
