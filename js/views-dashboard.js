@@ -4,7 +4,7 @@
 window.ViewsDashboard = (() => {
   let chartInstance = null;
   let state = {
-    jenisTab: 'IKU',
+    jenisTab: 'IKU_TUJUAN',
     bottomTab: 'unit',
     filterUnit: '',
     filterPJ: ''
@@ -231,7 +231,7 @@ window.ViewsDashboard = (() => {
             </div>
           </div>
 
-          <!-- Indikator Kinerja (Tab IKU | IKD | IKK | Program | Kegiatan | Subkegiatan) -->
+          <!-- Indikator Kinerja (Tab IKU Tujuan | IKU Sasaran | IKK | Program | Kegiatan | Subkegiatan) -->
           <div class="lg:col-span-7 card-esakip p-5 flex flex-col justify-between">
             <div>
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-3">
@@ -292,7 +292,7 @@ window.ViewsDashboard = (() => {
                   `;
                 }).join('') : `
                   <div class="py-10 text-center text-xs text-slate-400">
-                    Belum ada indikator pada klasifikasi ${UI.esc(state.jenisTab)}.
+                    Belum ada indikator pada klasifikasi ${UI.esc(APP_CONFIG.JENIS_INDIKATOR.find(j => j.code === state.jenisTab)?.label || state.jenisTab)}.
                   </div>
                 `}
               </div>
