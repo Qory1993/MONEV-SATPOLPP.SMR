@@ -60,14 +60,17 @@ window.UI = (() => {
 
   function jenisBadge(jenis) {
     const map = {
-      IKU: 'bg-blue-50 text-[#2b4fa8] border-blue-200',
-      IKD: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-      IKK: 'bg-purple-50 text-purple-700 border-purple-200',
-      PROGRAM: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-      KEGIATAN: 'bg-teal-50 text-teal-700 border-teal-200',
-      SUBKEGIATAN: 'bg-slate-100 text-slate-700 border-slate-200'
+      IKU_TUJUAN: { label: 'IKU Tujuan', cls: 'bg-blue-50 text-[#2b4fa8] border-blue-200' },
+      IKU_SASARAN: { label: 'IKU Sasaran', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      IKU: { label: 'IKU', cls: 'bg-blue-50 text-[#2b4fa8] border-blue-200' },
+      IKD: { label: 'IKU Sasaran', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      IKK: { label: 'IKK', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+      PROGRAM: { label: 'PROGRAM', cls: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+      KEGIATAN: { label: 'KEGIATAN', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
+      SUBKEGIATAN: { label: 'SUBKEGIATAN', cls: 'bg-slate-100 text-slate-700 border-slate-200' }
     };
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${map[jenis] || map.SUBKEGIATAN}">${esc(jenis)}</span>`;
+    const item = map[jenis] || { label: jenis || '-', cls: map.SUBKEGIATAN.cls };
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${item.cls}">${esc(item.label)}</span>`;
   }
 
   function formatDate(iso) {
