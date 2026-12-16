@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   VERSION: '1.0.0',
   // Tempelkan URL Web App Google Apps Script (/exec) di bawah ini sebelum push ke GitHub
   // agar seluruh pengguna yang membuka GitHub Pages otomatis terhubung ke Google Sheets & Drive.
-  DEFAULT_GAS_URL: '',
+  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/AKfycbyNDcXRP0djKAjYvhCDNORQC0kreLBCVMp8OnpeInbPIGWsu5SLCIDLCQQ9kdJ0DzPxWA/exec',
   STORAGE_KEY: 'emonev_satpolpp_smr_db_v1',
   GAS_URL_KEY: 'emonev_satpolpp_smr_gas_url',
   SESSION_KEY: 'emonev_satpolpp_smr_session',
