@@ -20,9 +20,9 @@ window.APP_CONFIG = {
     PIMPINAN: { code: 'PIMPINAN', label: 'Pimpinan', badge: 'PIMPINAN' }
   },
 
-  JENIS_INDIKATOR: [
-    { code: 'IKU', label: 'IKU (Indikator Kinerja Utama)', short: 'IKU', attachTo: 'TUJUAN', attachLabel: 'Tujuan' },
-    { code: 'IKD', label: 'IKD (Indikator Kinerja Daerah)', short: 'IKD', attachTo: 'SASARAN', attachLabel: 'Sasaran' },
+   JENIS_INDIKATOR: [
+    { code: 'IKU_TUJUAN', label: 'IKU (Indikator Tujuan)', short: 'IKU Tujuan', attachTo: 'TUJUAN', attachLabel: 'Tujuan' },
+    { code: 'IKU_SASARAN', label: 'IKU (Indikator Sasaran)', short: 'IKU Sasaran', attachTo: 'SASARAN', attachLabel: 'Sasaran' },
     { code: 'IKK', label: 'IKK (Indikator Kinerja Kunci)', short: 'IKK', attachTo: 'STANDALONE', attachLabel: 'Berdiri Sendiri' },
     { code: 'PROGRAM', label: 'Indikator Program', short: 'Program', attachTo: 'PROGRAM', attachLabel: 'Program' },
     { code: 'KEGIATAN', label: 'Indikator Kegiatan', short: 'Kegiatan', attachTo: 'KEGIATAN', attachLabel: 'Kegiatan' },
