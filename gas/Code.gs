@@ -94,7 +94,10 @@ function doPost(e) {
     var out = { ok: true, data: handlers[action]() };
     // Sertakan data terbaru agar frontend tidak perlu memanggil bootstrap lagi
     if (body.withData && action !== 'bootstrap') {
-      try { out.bootstrap = _handleBootstrap(user); } catch (_) {}
+      try {
+        if (PARTIAL_TABLES[action]) out.partial = _readPartial(user, PARTIAL_TABLES[action]);
+        else out.bootstrap = _handleBootstrap(user);
+      } catch (_) {}
     }
     return _json(out);
   } catch (err) {
@@ -316,6 +319,36 @@ function _canAccessIndicator(ss, user, indikatorId) {
 // ============================================================================
 // BOOTSTRAP & HANDLERS
 // ============================================================================
+// Tabel yang berubah per aksi; aksi lain tetap mengirim seluruh data
+var PARTIAL_TABLES = {
+  saveTarget: ['TARGET_INDIKATOR'],
+  assignPJ: ['PENANGGUNG_JAWAB'],
+  submitRealisasi: ['REALISASI_INDIKATOR', 'DOKUMEN_PENDUKUNG'],
+  deleteDocument: ['REALISASI_INDIKATOR', 'DOKUMEN_PENDUKUNG'],
+  verifyRealisasi: ['REALISASI_INDIKATOR', 'RIWAYAT_VERIFIKASI'],
+  correctVerified: ['REALISASI_INDIKATOR', 'RIWAYAT_VERIFIKASI'],
+  saveEvaluasi: ['KENDALA_TINDAKLANJUT']
+};
+
+// Konversi tipe harus sama dengan _handleBootstrap
+function _readPartial(user, names) {
+  var ss = _getSpreadsheet();
+  var convert = {
+    TARGET_INDIKATOR: function (t) { t.tahun = String(t.tahun); t.target_nilai = Number(t.target_nilai); t.target_tahunan = Number(t.target_tahunan); return t; },
+    PENANGGUNG_JAWAB: _boolAktif,
+    REALISASI_INDIKATOR: function (r) { r.tahun = String(r.tahun); r.realisasi_nilai = Number(r.realisasi_nilai); return r; },
+    DOKUMEN_PENDUKUNG: function (d) { d.tahun = String(d.tahun); d.ukuran_bytes = Number(d.ukuran_bytes || 0); return d; },
+    KENDALA_TINDAKLANJUT: function (k) { k.tahun = String(k.tahun); return k; }
+  };
+  var out = {};
+  names.forEach(function (name) {
+    var rows = _readTable(ss, name);
+    out[name] = convert[name] ? rows.map(function (r) { return convert[name](r); }) : rows;
+  });
+  if (user.role === 'ADMIN' || user.role === 'SUBBAG_PROGRAM') out.AUDIT_LOG = _readTable(ss, 'AUDIT_LOG').slice(0, 150);
+  return out;
+}
+
 function _handleBootstrap(user) {
   var ss = _getSpreadsheet();
   var pengRows = _readTable(ss, 'PENGATURAN');
