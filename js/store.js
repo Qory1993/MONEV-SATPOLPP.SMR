@@ -9,6 +9,7 @@ window.Store = (() => {
   let gasUrl = localStorage.getItem(APP_CONFIG.GAS_URL_KEY) || APP_CONFIG.DEFAULT_GAS_URL || '';
   const pendingMutations = new Set();
   let loadingCount = 0;
+  let writes = 0; // penanda ada simpan selama penyegaran latar belakang
 
   // Petunjuk loading selama menunggu server GAS
   function setLoading(delta, text) {
@@ -29,6 +30,7 @@ window.Store = (() => {
   function applyData(data) {
     db = normalizeDB(data);
     saveLocalDB(db);
+    if (session?.user) localStorage.setItem(APP_CONFIG.STORAGE_KEY + '_owner', session.user.id);
     return db;
   }
 
@@ -147,7 +149,7 @@ window.Store = (() => {
       withData: Boolean(opts.withData)
     });
     const text = action === 'login' ? 'Memeriksa akun...' : action === 'bootstrap' ? 'Memuat data...' : action === 'logout' ? 'Keluar...' : 'Menyimpan data...';
-    setLoading(1, text);
+    if (!opts.quiet) setLoading(1, text);
     try {
     const res = await fetch(gasUrl, {
       method: 'POST',
@@ -166,7 +168,7 @@ window.Store = (() => {
     if (opts.withData) return { data: json.data, refreshed: Boolean(json.bootstrap || json.partial) };
     return json.data;
     } finally {
-      setLoading(-1);
+      if (!opts.quiet) setLoading(-1);
     }
   }
 
@@ -178,7 +180,13 @@ window.Store = (() => {
         user: data.user,
         mode: 'GAS'
       });
-      await fetchBootstrap();
+      // Data tersimpan milik akun yang sama: tampilkan dulu, perbarui di belakang
+      const owner = localStorage.getItem(APP_CONFIG.STORAGE_KEY + '_owner');
+      if (owner === data.user.id && getDB().MASTER_INDIKATOR) {
+        refreshInBackground();
+      } else {
+        await fetchBootstrap();
+      }
       return session;
     }
 
@@ -227,6 +235,21 @@ window.Store = (() => {
     return getDB();
   }
 
+  async function refreshInBackground() {
+    const token = session?.token;
+    const before = writes;
+    try {
+      const data = await callGAS('bootstrap', {}, { quiet: true });
+      if (session?.token !== token) return; // sudah keluar atau ganti akun
+      if (writes !== before) return refreshInBackground(); // ada simpan: ambil ulang
+      applyData(data);
+      App.navigate(App.state.route);
+      UI.toast('Data sudah diperbarui.', 'success');
+    } catch (e) {
+      UI.toast('Gagal memperbarui data: ' + e.message, 'warning');
+    }
+  }
+
   function logAudit(aksi, entitas, entitasId, ringkasan) {
     const state = getDB();
     const u = session?.user;
@@ -255,6 +278,7 @@ window.Store = (() => {
       throw new Error('Permintaan sedang diproses, mohon tunggu sebentar.');
     }
     pendingMutations.add(lockKey);
+    writes++;
     try {
       if (isOnlineMode()) {
         const res = await callGAS(actionName, gasPayload, { withData: true });
@@ -268,6 +292,7 @@ window.Store = (() => {
       return result;
     } finally {
       pendingMutations.delete(lockKey);
+      writes++;
     }
   }
 
