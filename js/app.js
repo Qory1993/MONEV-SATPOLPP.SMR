@@ -13,7 +13,7 @@ window.App = (() => {
   function init() {
     const saved = Store.restoreSession();
     const db = Store.getDB();
-    state.tahun = db.PENGATURAN?.tahun_aktif || '2026';
+    state.tahun = String(db.PENGATURAN?.tahun_aktif || '2026');
     state.periodeId = db.PENGATURAN?.periode_aktif || (db.PERIODE.find(p => p.tahun === state.tahun)?.id || '');
 
     if (saved && saved.user) {
