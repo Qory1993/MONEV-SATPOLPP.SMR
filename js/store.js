@@ -162,7 +162,8 @@ window.Store = (() => {
       throw new Error(json.error || 'Terjadi kesalahan pada server GAS.');
     }
     if (json.bootstrap) applyData(json.bootstrap);
-    if (opts.withData) return { data: json.data, refreshed: Boolean(json.bootstrap) };
+    if (json.partial) applyData({ ...getDB(), ...json.partial });
+    if (opts.withData) return { data: json.data, refreshed: Boolean(json.bootstrap || json.partial) };
     return json.data;
     } finally {
       setLoading(-1);
