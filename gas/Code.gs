@@ -91,7 +91,12 @@ function doPost(e) {
     };
 
     if (!handlers[action]) throw new Error('Aksi tidak dikenali: ' + action);
-    return _json({ ok: true, data: handlers[action]() });
+    var out = { ok: true, data: handlers[action]() };
+    // Sertakan data terbaru agar frontend tidak perlu memanggil bootstrap lagi
+    if (body.withData && action !== 'bootstrap') {
+      try { out.bootstrap = _handleBootstrap(user); } catch (_) {}
+    }
+    return _json(out);
   } catch (err) {
     return _json({ ok: false, error: err && err.message ? err.message : 'Terjadi kesalahan server.' });
   }
@@ -104,7 +109,10 @@ function _json(obj) {
 // ============================================================================
 // DATABASE & FOLDER INITIALIZATION
 // ============================================================================
+var _ssCache = null; // dipakai ulang dalam satu eksekusi
+
 function _getSpreadsheet() {
+  if (_ssCache) return _ssCache;
   var props = PropertiesService.getScriptProperties();
   var ssId = props.getProperty('SPREADSHEET_ID');
   var ss = null;
@@ -120,7 +128,12 @@ function _getSpreadsheet() {
     }
     props.setProperty('SPREADSHEET_ID', ss.getId());
   }
-  _ensureSchema(ss);
+  var schemaKey = ss.getId() + ':' + JSON.stringify(SHEETS).length;
+  if (props.getProperty('SCHEMA_OK') !== schemaKey) {
+    _ensureSchema(ss);
+    props.setProperty('SCHEMA_OK', schemaKey);
+  }
+  _ssCache = ss;
   return ss;
 }
 
@@ -163,14 +176,17 @@ function _seedInitialSpreadsheet(ss) {
   ];
   units.forEach(function (u) { _appendRow(ss, 'UNIT_KERJA', u); });
 
+  var adminPass = Utilities.getUuid().slice(0, 13);
+  var subbagPass = Utilities.getUuid().slice(0, 13);
+  Logger.log('Password awal admin: ' + adminPass + ' | subbag: ' + subbagPass);
   var adminSalt = Utilities.getUuid();
   var subbagSalt = Utilities.getUuid();
   _appendRow(ss, 'USERS', {
-    id: 'USR-01', username: 'admin', password_hash: _hash('admin123', adminSalt), salt: adminSalt,
+    id: 'USR-01', username: 'admin', password_hash: _hash(adminPass, adminSalt), salt: adminSalt,
     nama: 'Administrator Sistem', role: 'ADMIN', unit_id: 'UNIT-01', pejabat_id: '', aktif: true, akses_indikator_ids_json: '[]'
   });
   _appendRow(ss, 'USERS', {
-    id: 'USR-02', username: 'subbag', password_hash: _hash('subbag123', subbagSalt), salt: subbagSalt,
+    id: 'USR-02', username: 'subbag', password_hash: _hash(subbagPass, subbagSalt), salt: subbagSalt,
     nama: 'Subbagian Program', role: 'SUBBAG_PROGRAM', unit_id: 'UNIT-01', pejabat_id: '', aktif: true, akses_indikator_ids_json: '[]'
   });
 
@@ -226,8 +242,12 @@ function _hash(password, salt) {
 }
 
 function _handleLogin(payload) {
-  var ss = _getSpreadsheet();
   var username = String(payload.username || '').trim().toLowerCase();
+  var cache = CacheService.getScriptCache();
+  var failKey = 'FAIL_' + username.slice(0, 100);
+  var fails = Number(cache.get(failKey) || 0);
+  if (fails >= 5) throw new Error('Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.');
+  var ss = _getSpreadsheet();
   var password = String(payload.password || '');
   var users = _readTable(ss, 'USERS');
   var u = null;
@@ -237,9 +257,12 @@ function _handleLogin(payload) {
       break;
     }
   }
-  if (!u) throw new Error('Username tidak ditemukan.');
-  if (String(u.aktif) === 'false' || u.aktif === false) throw new Error('Akun nonaktif.');
-  if (u.password_hash !== _hash(password, u.salt)) throw new Error('Kata sandi salah.');
+  if (!u || u.password_hash !== _hash(password, u.salt)) {
+    cache.put(failKey, String(fails + 1), 900);
+    throw new Error('Username atau kata sandi salah.');
+  }
+  if (String(u.aktif) === 'false') throw new Error('Akun nonaktif.');
+  cache.remove(failKey);
 
   var token = Utilities.getUuid();
   var userSession = {
@@ -425,6 +448,10 @@ function _assignPJ(user, p) {
 
 function _saveTarget(user, p) {
   return _withLock(function (ss) {
+    var periodeOk = _readTable(ss, 'PERIODE').some(function (r) {
+      return r.id === p.periode_id && String(r.tahun) === String(p.tahun);
+    });
+    if (!periodeOk) throw new Error('Periode belum dipilih atau tidak sesuai tahun. Muat ulang halaman.');
     var all = _readTable(ss, 'TARGET_INDIKATOR');
     var existing = all.filter(function (t) {
       return t.indikator_id === p.indikator_id && String(t.tahun) === String(p.tahun) && t.periode_id === p.periode_id;
