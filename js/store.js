@@ -8,6 +8,29 @@ window.Store = (() => {
   let session = null;
   let gasUrl = localStorage.getItem(APP_CONFIG.GAS_URL_KEY) || APP_CONFIG.DEFAULT_GAS_URL || '';
   const pendingMutations = new Set();
+  let loadingCount = 0;
+
+  // Petunjuk loading selama menunggu server GAS
+  function setLoading(delta, text) {
+    loadingCount = Math.max(0, loadingCount + delta);
+    let el = document.getElementById('app-loading');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'app-loading';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.35)';
+      el.innerHTML = '<div style="display:flex;gap:12px;align-items:center;background:#fff;color:#1e293b;padding:16px 22px;border-radius:14px;font-size:14px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2b4fa8" stroke-width="3"><path d="M12 3a9 9 0 1 0 9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></path></svg><span></span></div>';
+      document.body.appendChild(el);
+    }
+    if (text) el.querySelector('span').textContent = text;
+    el.style.display = loadingCount ? 'flex' : 'none';
+  }
+
+  function applyData(data) {
+    db = normalizeDB(data);
+    saveLocalDB(db);
+    return db;
+  }
 
   function uid(prefix) {
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
@@ -115,13 +138,17 @@ window.Store = (() => {
    * Memanggil Google Apps Script Web App API menggunakan text/plain
    * agar tidak memicu CORS preflight OPTIONS yang tidak didukung GAS.
    */
-  async function callGAS(action, payload = {}) {
+  async function callGAS(action, payload = {}, opts = {}) {
     if (!isOnlineMode()) throw new Error('URL Backend GAS belum dikonfigurasi.');
     const body = JSON.stringify({
       action,
       token: session?.token || '',
-      payload
+      payload,
+      withData: Boolean(opts.withData)
     });
+    const text = action === 'login' ? 'Memeriksa akun...' : action === 'bootstrap' ? 'Memuat data...' : action === 'logout' ? 'Keluar...' : 'Menyimpan data...';
+    setLoading(1, text);
+    try {
     const res = await fetch(gasUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -134,7 +161,12 @@ window.Store = (() => {
     if (!json.ok) {
       throw new Error(json.error || 'Terjadi kesalahan pada server GAS.');
     }
+    if (json.bootstrap) applyData(json.bootstrap);
+    if (opts.withData) return { data: json.data, refreshed: Boolean(json.bootstrap) };
     return json.data;
+    } finally {
+      setLoading(-1);
+    }
   }
 
   async function login(username, password) {
@@ -189,9 +221,7 @@ window.Store = (() => {
   async function fetchBootstrap() {
     if (isOnlineMode()) {
       const data = await callGAS('bootstrap', {});
-      db = normalizeDB(data);
-      saveLocalDB(db);
-      return db;
+      return applyData(data);
     }
     return getDB();
   }
@@ -226,9 +256,10 @@ window.Store = (() => {
     pendingMutations.add(lockKey);
     try {
       if (isOnlineMode()) {
-        const res = await callGAS(actionName, gasPayload);
-        await fetchBootstrap();
-        return res;
+        const res = await callGAS(actionName, gasPayload, { withData: true });
+        // Backend versi lama tidak menyertakan data: muat terpisah
+        if (!res.refreshed) await fetchBootstrap();
+        return res.data;
       }
       const state = getDB();
       const result = await localHandler(state);
