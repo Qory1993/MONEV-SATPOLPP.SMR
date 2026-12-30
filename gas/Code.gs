@@ -1,6 +1,6 @@
 /**
  * Aplikasi E-MONEV SATPOL PP SMR — Backend Google Apps Script (V8)
- * Database: Google Sheets (20 Entitas sesuai PRD v1.0 Bagian 11)
+ * Database: Supabase (PostgreSQL) (20 Entitas sesuai PRD v1.0 Bagian 11)
  * Storage : Google Drive (Terstruktur & Privat)
  * API     : JSON Web App (mendukung Frontend GitHub Pages via POST text/plain)
  */
@@ -112,109 +112,126 @@ function _json(obj) {
 // ============================================================================
 // DATABASE & FOLDER INITIALIZATION
 // ============================================================================
-var _ssCache = null; // dipakai ulang dalam satu eksekusi
+// ===== Akses data: Supabase (schema emonev). File tetap di Google Drive. =====
+var _cache = {}; // isi tabel yang sudah dibaca dalam satu eksekusi
 
 function _getSpreadsheet() {
-  if (_ssCache) return _ssCache;
-  var props = PropertiesService.getScriptProperties();
-  var ssId = props.getProperty('SPREADSHEET_ID');
-  var ss = null;
-  if (ssId) {
-    try { ss = SpreadsheetApp.openById(ssId); } catch (_) { ss = null; }
-  }
-  if (!ss) {
-    var files = DriveApp.getFilesByName(CONFIG.SPREADSHEET_NAME);
-    if (files.hasNext()) {
-      ss = SpreadsheetApp.open(files.next());
-    } else {
-      ss = SpreadsheetApp.create(CONFIG.SPREADSHEET_NAME);
-    }
-    props.setProperty('SPREADSHEET_ID', ss.getId());
-  }
-  var schemaKey = ss.getId() + ':' + JSON.stringify(SHEETS).length;
-  if (props.getProperty('SCHEMA_OK') !== schemaKey) {
-    _ensureSchema(ss);
-    props.setProperty('SCHEMA_OK', schemaKey);
-  }
-  _ssCache = ss;
-  return ss;
+  return null; // data tidak lagi di spreadsheet
 }
 
-function _ensureSchema(ss) {
-  Object.keys(SHEETS).forEach(function (name) {
-    var sh = ss.getSheetByName(name);
-    if (!sh) {
-      sh = ss.insertSheet(name);
-      sh.appendRow(SHEETS[name]);
-    } else if (sh.getLastRow() === 0) {
-      sh.appendRow(SHEETS[name]);
-    }
-  });
-  var def = ss.getSheetByName('Sheet1');
-  if (def && ss.getSheets().length > 1) {
-    try { ss.deleteSheet(def); } catch (_) {}
+function _sbOptions(method, body, extra) {
+  var p = PropertiesService.getScriptProperties();
+  var key = p.getProperty('SUPABASE_KEY');
+  var url = p.getProperty('SUPABASE_URL');
+  if (!url || !key) throw new Error('SUPABASE_URL / SUPABASE_KEY belum diisi di Script Properties.');
+  var headers = { apikey: key, 'Accept-Profile': 'emonev', 'Content-Profile': 'emonev' };
+  if (key.indexOf('eyJ') === 0) headers.Authorization = 'Bearer ' + key;
+  Object.keys(extra || {}).forEach(function (k) { headers[k] = extra[k]; });
+  var opt = { method: method, headers: headers, muteHttpExceptions: true };
+  if (body) {
+    opt.contentType = 'application/json';
+    opt.payload = JSON.stringify(body);
   }
-
-  // Seed default ADMIN & SUBBAG_PROGRAM jika USERS kosong
-  var users = _readTable(ss, 'USERS');
-  if (users.length === 0) {
-    _seedInitialSpreadsheet(ss);
-  }
+  opt.base = url.replace(/\/$/, '') + '/rest/v1/';
+  return opt;
 }
 
-function _seedInitialSpreadsheet(ss) {
-  _appendRow(ss, 'ROLES', { id: 'ADMIN', nama: 'Admin', deskripsi: 'Mengelola akun, unit kerja, dan konfigurasi.' });
-  _appendRow(ss, 'ROLES', { id: 'SUBBAG_PROGRAM', nama: 'Subbagian Program', deskripsi: 'Mengelola master kinerja, target, PJ, verifikasi, evaluasi, dan laporan.' });
-  _appendRow(ss, 'ROLES', { id: 'PJ_INDIKATOR', nama: 'PJ Indikator', deskripsi: 'Menginput/mengesahkan realisasi dan bukti dukung.' });
-  _appendRow(ss, 'ROLES', { id: 'OPERATOR', nama: 'Operator', deskripsi: 'Membantu input realisasi dan unggah bukti dukung.' });
-  _appendRow(ss, 'ROLES', { id: 'PIMPINAN', nama: 'Pimpinan', deskripsi: 'Memantau dashboard dan laporan kinerja.' });
-
-  var units = [
-    { id: 'UNIT-01', kode: '01', nama: 'Subbagian Program', singkatan: 'Program', warna: '#2b4fa8', aktif: true },
-    { id: 'UNIT-02', kode: '02', nama: 'Sekretariat', singkatan: 'Sekretariat', warna: '#0284c7', aktif: true },
-    { id: 'UNIT-03', kode: '03', nama: 'Bidang PPUD', singkatan: 'Bid. PPUD', warna: '#7c3aed', aktif: true },
-    { id: 'UNIT-04', kode: '04', nama: 'Bidang Trantibum', singkatan: 'Bid. Trantibum', warna: '#059669', aktif: true },
-    { id: 'UNIT-05', kode: '05', nama: 'Bidang SDA', singkatan: 'Bid. SDA', warna: '#d97706', aktif: true },
-    { id: 'UNIT-06', kode: '06', nama: 'Bidang Linmas', singkatan: 'Bid. Linmas', warna: '#db2777', aktif: true }
-  ];
-  units.forEach(function (u) { _appendRow(ss, 'UNIT_KERJA', u); });
-
-  var adminPass = Utilities.getUuid().slice(0, 13);
-  var subbagPass = Utilities.getUuid().slice(0, 13);
-  Logger.log('Password awal admin: ' + adminPass + ' | subbag: ' + subbagPass);
-  var adminSalt = Utilities.getUuid();
-  var subbagSalt = Utilities.getUuid();
-  _appendRow(ss, 'USERS', {
-    id: 'USR-01', username: 'admin', password_hash: _hash(adminPass, adminSalt), salt: adminSalt,
-    nama: 'Administrator Sistem', role: 'ADMIN', unit_id: 'UNIT-01', pejabat_id: '', aktif: true, akses_indikator_ids_json: '[]'
-  });
-  _appendRow(ss, 'USERS', {
-    id: 'USR-02', username: 'subbag', password_hash: _hash(subbagPass, subbagSalt), salt: subbagSalt,
-    nama: 'Subbagian Program', role: 'SUBBAG_PROGRAM', unit_id: 'UNIT-01', pejabat_id: '', aktif: true, akses_indikator_ids_json: '[]'
-  });
-
-  _appendRow(ss, 'TAHUN_ANGGARAN', { tahun: '2026', label: 'Tahun Anggaran 2026', aktif: true });
-  ['TW1', 'TW2', 'TW3', 'TW4', 'THN'].forEach(function (k, idx) {
-    var names = { TW1: 'Triwulan I', TW2: 'Triwulan II', TW3: 'Triwulan III', TW4: 'Triwulan IV', THN: 'Tahunan' };
-    _appendRow(ss, 'PERIODE', { id: 'PER-2026-' + k, tahun: '2026', kode: k, nama: names[k], urutan: idx + 1, tenggat: '2026-12-31', aktif: true });
-  });
-
-  var pengaturan = {
-    nama_pemda: 'Pemerintah Kota Samarinda',
-    nama_opd: 'Satuan Polisi Pamong Praja',
-    alamat_opd: 'Jl. Balaikota No. 1, Samarinda, Kalimantan Timur',
-    kota_ttd: 'Samarinda',
-    kepala_nama: '',
-    kepala_nip: '',
-    kepala_jabatan: 'Kepala Satuan Polisi Pamong Praja',
-    max_upload_mb: '10',
-    tahun_aktif: '2026',
-    periode_aktif: 'PER-2026-TW1'
-  };
-  Object.keys(pengaturan).forEach(function (k) {
-    _appendRow(ss, 'PENGATURAN', { key: k, value: pengaturan[k] });
-  });
+function _sbCheck(res) {
+  if (res.getResponseCode() >= 300) {
+    console.error('Supabase ' + res.getResponseCode() + ' ' + res.getContentText());
+    throw new Error('Database gagal diproses (HTTP ' + res.getResponseCode() + '). Coba lagi.');
+  }
+  return res;
 }
+
+function _sb(method, path, body, extra) {
+  var opt = _sbOptions(method, body, extra);
+  var url = opt.base + path;
+  delete opt.base;
+  return _sbCheck(UrlFetchApp.fetch(url, opt));
+}
+
+function _query(name, offset) {
+  if (name === 'AUDIT_LOG') return 'audit_log?select=*&order=waktu.desc&limit=150';
+  return name.toLowerCase() + '?select=*&order=urut.asc&limit=1000&offset=' + offset;
+}
+
+function _fromDb(row) {
+  var o = {};
+  Object.keys(row).forEach(function (k) {
+    if (k === 'urut') return;
+    var v = row[k] === null ? '' : row[k];
+    if (/^(urutan|presisi_desimal|batas_min|batas_max)$/.test(k) && v !== '' && !isNaN(Number(v))) v = Number(v);
+    o[k] = v;
+  });
+  return o;
+}
+
+function _store(name, res) {
+  var rows = JSON.parse(_sbCheck(res).getContentText());
+  var page = rows.length;
+  while (name !== 'AUDIT_LOG' && page === 1000) {
+    var next = JSON.parse(_sb('get', _query(name, rows.length)).getContentText());
+    page = next.length;
+    rows = rows.concat(next);
+  }
+  _cache[name] = rows.map(_fromDb);
+}
+
+// Ambil banyak tabel sekaligus (paralel)
+function _prefetch(names) {
+  var need = names.filter(function (n) { return !_cache[n]; });
+  if (!need.length) return;
+  var requests = need.map(function (n) {
+    var opt = _sbOptions('get');
+    opt.url = opt.base + _query(n, 0);
+    delete opt.base;
+    return opt;
+  });
+  UrlFetchApp.fetchAll(requests).forEach(function (res, i) { _store(need[i], res); });
+}
+
+function _readTable(ss, sheetName) {
+  _prefetch([sheetName]);
+  // salinan, supaya perubahan oleh pemanggil tidak mengubah cache
+  return _cache[sheetName].map(function (r) { return Object.assign({}, r); });
+}
+
+function _toDb(sheetName, obj) {
+  var o = {};
+  SHEETS[sheetName].forEach(function (c) {
+    var v = obj[c];
+    if (c === 'aktif') o[c] = String(v).toLowerCase() !== 'false';
+    else if (/^(target_nilai|target_tahunan|realisasi_nilai|ukuran_bytes)$/.test(c)) {
+      o[c] = v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v);
+    } else o[c] = v === null || v === undefined ? '' : String(v);
+  });
+  return o;
+}
+
+function _write(sheetName, obj, conflict) {
+  var path = sheetName.toLowerCase() + (conflict ? '?on_conflict=' + conflict : '');
+  var prefer = (conflict ? 'resolution=merge-duplicates,' : '') + 'return=minimal';
+  _sb('post', path, _toDb(sheetName, obj), { Prefer: prefer });
+  delete _cache[sheetName];
+}
+
+function _appendRow(ss, sheetName, obj) {
+  _write(sheetName, obj, null);
+}
+
+function _upsertById(ss, sheetName, obj) {
+  _write(sheetName, obj, 'id');
+}
+
+function _deleteById(ss, sheetName, id) {
+  if (!SHEETS[sheetName] || !id) throw new Error('Data yang akan dihapus tidak valid.');
+  _sb('delete', sheetName.toLowerCase() + '?id=eq.' + encodeURIComponent(id));
+  delete _cache[sheetName];
+}
+
+
+
 
 function _getRootDriveFolder() {
   var props = PropertiesService.getScriptProperties();
@@ -341,6 +358,7 @@ function _readPartial(user, names) {
     KENDALA_TINDAKLANJUT: function (k) { k.tahun = String(k.tahun); return k; }
   };
   var out = {};
+  _prefetch(names.concat(['AUDIT_LOG']));
   names.forEach(function (name) {
     var rows = _readTable(ss, name);
     out[name] = convert[name] ? rows.map(function (r) { return convert[name](r); }) : rows;
@@ -351,6 +369,7 @@ function _readPartial(user, names) {
 
 function _handleBootstrap(user) {
   var ss = _getSpreadsheet();
+  _prefetch(Object.keys(SHEETS));
   var pengRows = _readTable(ss, 'PENGATURAN');
   var pengaturan = {};
   pengRows.forEach(function (r) { pengaturan[r.key] = r.value; });
@@ -403,6 +422,7 @@ function _withLock(fn) {
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    _cache = {}; // baca ulang setelah mendapat kunci
     return fn(_getSpreadsheet());
   } finally {
     lock.releaseLock();
@@ -701,18 +721,8 @@ function _saveUser(user, p) {
 
 function _savePengaturan(user, p) {
   return _withLock(function (ss) {
-    var sh = ss.getSheetByName('PENGATURAN');
-    var rows = _readTable(ss, 'PENGATURAN');
     Object.keys(p).forEach(function (k) {
-      var idx = -1;
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i].key === k) { idx = i + 2; break; }
-      }
-      if (idx >= 2) {
-        sh.getRange(idx, 2).setValue(String(p[k]));
-      } else {
-        sh.appendRow([k, String(p[k])]);
-      }
+      _write('PENGATURAN', { key: k, value: String(p[k]) }, 'key');
     });
     _writeAudit(ss, user, 'UPDATE', 'PENGATURAN', 'PENGATURAN', 'Pembaruan konfigurasi instansi');
     return true;
@@ -722,59 +732,6 @@ function _savePengaturan(user, p) {
 // ============================================================================
 // SHEET HELPERS
 // ============================================================================
-function _readTable(ss, sheetName) {
-  var sh = ss.getSheetByName(sheetName);
-  if (!sh || sh.getLastRow() < 2) return [];
-  var vals = sh.getDataRange().getValues();
-  var headers = vals[0];
-  var out = [];
-  for (var i = 1; i < vals.length; i++) {
-    var obj = {};
-    for (var j = 0; j < headers.length; j++) {
-      obj[headers[j]] = vals[i][j];
-    }
-    out.push(obj);
-  }
-  return out;
-}
-
-function _appendRow(ss, sheetName, obj) {
-  var sh = ss.getSheetByName(sheetName);
-  var headers = SHEETS[sheetName];
-  sh.appendRow(headers.map(function (h) { return obj[h] !== undefined ? obj[h] : ''; }));
-}
-
-function _upsertById(ss, sheetName, obj) {
-  var sh = ss.getSheetByName(sheetName);
-  var headers = SHEETS[sheetName];
-  var vals = sh.getDataRange().getValues();
-  var idCol = headers.indexOf('id');
-  var targetRow = -1;
-  if (idCol >= 0) {
-    for (var i = 1; i < vals.length; i++) {
-      if (vals[i][idCol] === obj.id) { targetRow = i + 1; break; }
-    }
-  }
-  var rowData = headers.map(function (h) { return obj[h] !== undefined ? obj[h] : ''; });
-  if (targetRow >= 2) {
-    sh.getRange(targetRow, 1, 1, headers.length).setValues([rowData]);
-  } else {
-    sh.appendRow(rowData);
-  }
-}
-
-function _deleteById(ss, sheetName, id) {
-  var sh = ss.getSheetByName(sheetName);
-  var vals = sh.getDataRange().getValues();
-  var idCol = SHEETS[sheetName].indexOf('id');
-  for (var i = vals.length - 1; i >= 1; i--) {
-    if (vals[i][idCol] === id) {
-      sh.deleteRow(i + 1);
-      break;
-    }
-  }
-}
-
 function _writeAudit(ss, user, aksi, entitas, entitasId, ringkasan) {
   _appendRow(ss, 'AUDIT_LOG', {
     id: _uid('AUD'),
