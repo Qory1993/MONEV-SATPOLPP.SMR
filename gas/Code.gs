@@ -85,6 +85,7 @@ function doPost(e) {
       saveEvaluasi: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM', 'PJ_INDIKATOR']); return _saveEvaluasi(user, payload); },
       savePejabat: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _saveSimpleEntity(user, 'PEJABAT', 'PJB', payload, ['nama', 'nip', 'jabatan', 'jenjang', 'unit_id', 'aktif']); },
       saveUnitKerja: function () { _requireRole(user, ['ADMIN']); return _saveSimpleEntity(user, 'UNIT_KERJA', 'UNIT', payload, ['kode', 'nama', 'singkatan', 'warna', 'aktif']); },
+      deletePeriode: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _deletePeriode(user, payload); },
       savePeriode: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _savePeriode(user, payload); },
       saveUser: function () { _requireRole(user, ['ADMIN']); return _saveUser(user, payload); },
       savePengaturan: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _savePengaturan(user, payload); }
@@ -294,7 +295,8 @@ function _handleLogin(payload) {
     pejabat_id: u.pejabat_id,
     akses_indikator_ids: _safeJsonParse(u.akses_indikator_ids_json, [])
   };
-  CacheService.getScriptCache().put('SESS_' + token, JSON.stringify(userSession), CONFIG.SESSION_TTL_SEC);
+  var tersimpan = Object.assign({ pv: _hash(u.password_hash, 'sesi') }, userSession);
+  CacheService.getScriptCache().put('SESS_' + token, JSON.stringify(tersimpan), CONFIG.SESSION_TTL_SEC);
   _writeAudit(ss, userSession, 'LOGIN', 'USERS', u.id, 'Login berhasil dari frontend.');
   return { token: token, user: userSession };
 }
@@ -308,7 +310,17 @@ function _requireAuth(token) {
   if (!token) throw new Error('Token sesi tidak ditemukan. Silakan login ulang.');
   var raw = CacheService.getScriptCache().get('SESS_' + token);
   if (!raw) throw new Error('Sesi telah berakhir. Silakan login ulang.');
-  return JSON.parse(raw);
+  var sesi = JSON.parse(raw);
+  // cek ulang akun: nonaktif atau ganti password langsung mengakhiri sesi
+  var u = _readTable(_getSpreadsheet(), 'USERS').filter(function (x) { return x.id === sesi.id; })[0];
+  if (!u || String(u.aktif) === 'false' || _hash(u.password_hash, 'sesi') !== sesi.pv) {
+    CacheService.getScriptCache().remove('SESS_' + token);
+    throw new Error('Sesi telah berakhir. Silakan login ulang.');
+  }
+  return {
+    id: u.id, username: u.username, nama: u.nama, role: u.role, unit_id: u.unit_id, pejabat_id: u.pejabat_id,
+    akses_indikator_ids: _safeJsonParse(u.akses_indikator_ids_json, [])
+  };
 }
 
 function _requireRole(user, allowedRoles) {
@@ -443,6 +455,7 @@ function _saveStruktur(user, p) {
 
 function _deleteStruktur(user, p) {
   return _withLock(function (ss) {
+    if (['TUJUAN', 'SASARAN', 'PROGRAM', 'KEGIATAN', 'SUBKEGIATAN'].indexOf(p.type) === -1) throw new Error('Tipe struktur tidak valid.');
     _deleteById(ss, p.type, p.id);
     _writeAudit(ss, user, 'DELETE', p.type, p.id, 'Menghapus ' + p.type + ' ' + p.id);
     return true;
@@ -468,6 +481,18 @@ function _saveMasterIndikator(user, p) {
     _upsertById(ss, 'MASTER_INDIKATOR', p);
     _writeAudit(ss, user, old ? 'UPDATE' : 'CREATE', 'MASTER_INDIKATOR', p.id, 'Menyimpan indikator ' + p.kode);
     return { id: p.id };
+  });
+}
+
+function _deletePeriode(user, p) {
+  return _withLock(function (ss) {
+    var dipakai = ['TARGET_INDIKATOR', 'REALISASI_INDIKATOR', 'DOKUMEN_PENDUKUNG', 'KENDALA_TINDAKLANJUT'].some(function (n) {
+      return _readTable(ss, n).some(function (r) { return r.periode_id === p.id; });
+    });
+    if (dipakai) throw new Error('Periode sudah digunakan. Nonaktifkan saja melalui menu Edit.');
+    _deleteById(ss, 'PERIODE', p.id);
+    _writeAudit(ss, user, 'DELETE', 'PERIODE', p.id, 'Menghapus periode ' + p.id);
+    return true;
   });
 }
 
@@ -662,6 +687,10 @@ function _correctVerified(user, p) {
 
 function _saveEvaluasi(user, p) {
   return _withLock(function (ss) {
+    var lama = _readTable(ss, 'KENDALA_TINDAKLANJUT').filter(function (k) { return k.id === p.id; })[0];
+    if (!_canAccessIndicator(ss, user, p.indikator_id) || (lama && !_canAccessIndicator(ss, user, lama.indikator_id))) {
+      throw new Error('Anda tidak memiliki kewenangan pada indikator ini.');
+    }
     p.id = p.id || _uid('EVL');
     p.updated_at = new Date().toISOString();
     _upsertById(ss, 'KENDALA_TINDAKLANJUT', p);

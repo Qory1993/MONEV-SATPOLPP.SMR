@@ -1238,7 +1238,7 @@ window.ViewsCore = (() => {
                       <td class="text-center whitespace-nowrap">
                         ${allowed ? (
                           r.status === 'Terverifikasi'
-                            ? `<button type="button" onclick="ViewsCore.openKoreksiModal('${r.id}')" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100">Koreksi Tercatat</button>`
+                            ? `<button type="button" onclick="ViewsCore.openKoreksiModal('${r.id}')" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100">Koreksi Tercatat</button> <button type="button" onclick="ViewsCore.batalkanVerifikasi('${r.id}')" class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 text-xs font-semibold hover:bg-rose-50">Batalkan Verifikasi</button>`
                             : `<button type="button" onclick="ViewsCore.openVerifikasiModal('${r.id}')" class="px-3 py-1.5 rounded-xl bg-[#2b4fa8] hover:bg-[#22408c] text-white text-xs font-semibold">Periksa</button>`
                         ) : '<span class="text-xs text-slate-400">Khusus Verifikator</span>'}
                       </td>
@@ -1351,6 +1351,23 @@ window.ViewsCore = (() => {
       UI.closeModal();
       UI.toast(`Status realisasi diperbarui menjadi "${decision}".`, 'success');
       renderVerifikasi();
+    } catch (e) {
+      UI.toast(e.message, 'error');
+    }
+  }
+
+  async function batalkanVerifikasi(realId) {
+    const catatan = (prompt('Alasan membatalkan verifikasi (wajib diisi):') || '').trim();
+    if (!catatan) return;
+    const decision = 'Dikembalikan untuk Perbaikan';
+    try {
+      await Store.mutate(`verif-${realId}`, 'verifyRealisasi', { realisasi_id: realId, status: decision, catatan }, (state) => {
+        const r = state.REALISASI_INDIKATOR.find(x => x.id === realId);
+        r.status = decision;
+        r.catatan_verifikator = catatan;
+      });
+      UI.toast('Verifikasi dibatalkan. Data dapat diperbaiki lagi.', 'success');
+      App.navigate(App.state.route);
     } catch (e) {
       UI.toast(e.message, 'error');
     }
@@ -1831,6 +1848,7 @@ window.ViewsCore = (() => {
     setVerifFilter,
     openVerifikasiModal,
     processVerifikasi,
+    batalkanVerifikasi,
     openKoreksiModal,
     submitKoreksi,
     renderEvaluasi,

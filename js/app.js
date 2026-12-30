@@ -145,7 +145,7 @@ window.App = (() => {
       txt.textContent = 'Terhubung GAS';
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
     } else {
-      txt.textContent = 'Mode Lokal (Demo)';
+      txt.textContent = 'Backend belum dikonfigurasi';
       dot.className = 'w-2 h-2 rounded-full bg-amber-300 shrink-0';
     }
   }
@@ -348,25 +348,6 @@ window.App = (() => {
     `).join('') : '<div class="py-6 text-center text-xs text-slate-400">Tidak ditemukan indikator yang cocok.</div>';
   }
 
-  function openConfigModal() {
-    UI.openModal({
-      title: 'Konfigurasi Backend Google Apps Script',
-      body: `
-        <div class="space-y-3 text-xs text-slate-600">
-          <p>Aplikasi E-MONEV SATPOL PP SMR dapat berjalan dalam <strong>Mode Lokal (Demo)</strong> maupun terhubung ke <strong>Google Apps Script Web App</strong> (Google Sheets + Drive).</p>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">URL Web App Google Apps Script</label>
-            <input id="cfg-gas-url" value="${UI.esc(Store.getGasUrl())}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs"/>
-          </div>
-        </div>
-      `,
-      footer: `
-        <button type="button" onclick="UI.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Batal</button>
-        <button type="button" onclick="Store.setGasUrl(document.getElementById('cfg-gas-url').value); UI.closeModal(); location.reload()" class="px-4 py-2 rounded-xl bg-[#2b4fa8] text-white text-xs font-semibold">Simpan &amp; Muat Ulang</button>
-      `
-    });
-  }
-
   function openHelpModal() {
     UI.openModal({
       title: 'Alur Kerja Aplikasi E-MONEV SATPOL PP SMR',
@@ -399,7 +380,6 @@ window.App = (() => {
     toggleRoleMenu,
     openQuickSearch,
     runQuickSearch,
-    openConfigModal,
     openHelpModal,
     refreshHeaderMeta,
     refreshSelectors,

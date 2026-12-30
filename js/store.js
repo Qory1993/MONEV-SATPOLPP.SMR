@@ -6,7 +6,7 @@
 window.Store = (() => {
   let db = null;
   let session = null;
-  let gasUrl = localStorage.getItem(APP_CONFIG.GAS_URL_KEY) || APP_CONFIG.DEFAULT_GAS_URL || '';
+  let gasUrl = APP_CONFIG.DEFAULT_GAS_URL || localStorage.getItem(APP_CONFIG.GAS_URL_KEY) || '';
   const pendingMutations = new Set();
   let loadingCount = 0;
   let writes = 0; // penanda ada simpan selama penyegaran latar belakang

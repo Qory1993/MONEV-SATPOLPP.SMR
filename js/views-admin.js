@@ -792,15 +792,6 @@ window.ViewsAdmin = (() => {
           ${admin ? `<div class="pt-2"><button type="button" onclick="ViewsAdmin.savePengaturan()" class="px-4 py-2 rounded-xl bg-[#2b4fa8] text-white text-xs font-semibold">Simpan Pengaturan Instansi</button></div>` : ''}
         </div>
 
-        <div class="card-esakip p-6 space-y-3">
-          <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">Koneksi Backend Google Apps Script (GitHub Pages ↔ GAS)</h2>
-          <p class="text-xs text-slate-500">Kosongkan URL untuk berjalan dalam Mode Lokal (penyimpanan browser). Isi dengan URL Web App deployment GAS untuk menghubungkan ke Google Sheets &amp; Google Drive resmi.</p>
-          <div class="flex flex-wrap gap-2">
-            <input id="set-gas-url" value="${UI.esc(Store.getGasUrl())}" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-[260px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"/>
-            <button type="button" onclick="ViewsAdmin.saveGasEndpoint()" class="px-4 py-2 rounded-xl bg-[#2b4fa8] text-white text-xs font-semibold">Terapkan URL GAS</button>
-            <button type="button" onclick="ViewsAdmin.resetDemo()" class="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold">Reset Data Demo Lokal</button>
-          </div>
-        </div>
       </div>
     `;
   }
@@ -834,20 +825,6 @@ window.ViewsAdmin = (() => {
     } catch (e) {
       UI.toast(e.message, 'error');
     }
-  }
-
-  function saveGasEndpoint() {
-    const url = document.getElementById('set-gas-url').value.trim();
-    Store.setGasUrl(url);
-    UI.toast(url ? 'URL Backend GAS disimpan. Silakan masuk ulang atau klik Sinkronkan.' : 'Beralih ke Mode Lokal.', 'success');
-    App.updateSyncBadge();
-  }
-
-  function resetDemo() {
-    if (!confirm('Kembalikan seluruh data demo lokal ke kondisi awal?')) return;
-    Store.resetLocalDemo();
-    UI.toast('Data demo lokal direset.', 'success');
-    App.navigate('dashboard');
   }
 
   // =========================================================================
@@ -895,8 +872,6 @@ window.ViewsAdmin = (() => {
     handleLogoKopUpload,
     resetLogoKop,
     savePengaturan,
-    saveGasEndpoint,
-    resetDemo,
     renderProfil
   };
 })();
