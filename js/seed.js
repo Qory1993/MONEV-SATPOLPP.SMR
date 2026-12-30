@@ -51,14 +51,7 @@ window.SeedData = (() => {
         { id: 'PJB-08', nama: 'Fajar Ramadhan, S.Kom', nip: '199202142019031004', jabatan: 'Analis Perencanaan Program', jenjang: 'Pelaksana / Fungsional', unit_id: 'UNIT-01', aktif: true }
       ],
 
-      USERS: [
-        { id: 'USR-01', username: 'admin', password_demo: 'admin123', nama: 'Administrator Sistem', role: 'ADMIN', unit_id: 'UNIT-01', pejabat_id: 'PJB-08', aktif: true, akses_indikator_ids: [] },
-        { id: 'USR-02', username: 'subbag', password_demo: 'subbag123', nama: 'Qory Ananta (Subbag Program)', role: 'SUBBAG_PROGRAM', unit_id: 'UNIT-01', pejabat_id: 'PJB-03', aktif: true, akses_indikator_ids: [] },
-        { id: 'USR-03', username: 'pj_trantib', password_demo: 'pj123', nama: 'Dedi Kurniawan (PJ Trantibum)', role: 'PJ_INDIKATOR', unit_id: 'UNIT-04', pejabat_id: 'PJB-05', aktif: true, akses_indikator_ids: [] },
-        { id: 'USR-04', username: 'pj_ppud', password_demo: 'pj123', nama: 'Surya Pratama (PJ PPUD)', role: 'PJ_INDIKATOR', unit_id: 'UNIT-03', pejabat_id: 'PJB-04', aktif: true, akses_indikator_ids: [] },
-        { id: 'USR-05', username: 'operator', password_demo: 'op123', nama: 'Staf Operator Bidang', role: 'OPERATOR', unit_id: 'UNIT-04', pejabat_id: 'PJB-08', aktif: true, akses_indikator_ids: ['IND-06', 'IND-07', 'IND-08', 'IND-09'] },
-        { id: 'USR-06', username: 'pimpinan', password_demo: 'pimpinan123', nama: 'Anis Siswantini (Kasatpol PP)', role: 'PIMPINAN', unit_id: 'UNIT-02', pejabat_id: 'PJB-01', aktif: true, akses_indikator_ids: [] }
-      ],
+      USERS: [],
 
       TAHUN_ANGGARAN: [
         { tahun: '2025', label: 'Tahun Anggaran 2025', aktif: false },
