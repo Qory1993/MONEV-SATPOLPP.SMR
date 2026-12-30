@@ -48,37 +48,8 @@ window.App = (() => {
     if (modeBadge) {
       modeBadge.textContent = Store.isOnlineMode()
         ? 'Terhubung Backend Google Apps Script'
-        : 'Mode Demo Lokal (Siap Uji Tanpa Backend)';
+        : 'Backend belum dikonfigurasi';
     }
-
-    const demoGrid = document.getElementById('demo-accounts-grid');
-    if (demoGrid) {
-      if (Store.isOnlineMode()) {
-        demoGrid.innerHTML = `<div class="col-span-full text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">Frontend GitHub terhubung ke backend resmi Google Apps Script.</div>`;
-      } else {
-        const accounts = [
-          ['subbag', 'subbag123', 'Subbag Program'],
-          ['admin', 'admin123', 'Admin Sistem'],
-          ['pj_trantib', 'pj123', 'PJ Trantibum'],
-          ['pj_ppud', 'pj123', 'PJ PPUD'],
-          ['operator', 'op123', 'Operator'],
-          ['pimpinan', 'pimpinan123', 'Pimpinan']
-        ];
-        demoGrid.innerHTML = accounts.map(([u, p, l]) => `
-          <button type="button" onclick="App.quickLogin('${u}', '${p}')"
-            class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-[#2b4fa8] hover:bg-blue-50/60 text-left transition">
-            <div class="font-bold text-slate-700 truncate">${UI.esc(l)}</div>
-            <div class="text-[10px] text-slate-400 font-mono">${u}</div>
-          </button>
-        `).join('');
-      }
-    }
-  }
-
-  function quickLogin(u, p) {
-    document.getElementById('login-username').value = u;
-    document.getElementById('login-password').value = p;
-    handleLogin({ preventDefault: () => {} });
   }
 
   async function handleLogin(e) {
@@ -340,34 +311,9 @@ window.App = (() => {
       return;
     }
 
-    if (Store.isOnlineMode()) {
-      const user = Store.getCurrentUser();
-      el.innerHTML = `<div class="px-3 py-2 text-blue-100">Peran aktif: <strong>${UI.esc(APP_CONFIG.ROLES[user?.role]?.label || user?.role)}</strong></div>`;
-    } else {
-      const demoMap = {
-        SUBBAG_PROGRAM: ['subbag', 'subbag123'],
-        ADMIN: ['admin', 'admin123'],
-        PJ_INDIKATOR: ['pj_trantib', 'pj123'],
-        OPERATOR: ['operator', 'op123'],
-        PIMPINAN: ['pimpinan', 'pimpinan123']
-      };
-      el.innerHTML = Object.values(APP_CONFIG.ROLES).map(r => `
-        <button type="button" onclick="App.switchDemoRole('${demoMap[r.code][0]}', '${demoMap[r.code][1]}')"
-          class="w-full text-left px-3 py-2 hover:bg-white/10 text-blue-50 flex items-center justify-between">
-          <span>${UI.esc(r.label)}</span>
-          <span class="text-[10px] text-blue-200">${Store.getCurrentUser()?.role === r.code ? '✓' : ''}</span>
-        </button>
-      `).join('');
-    }
+    const user = Store.getCurrentUser();
+    el.innerHTML = `<div class="px-3 py-2 text-blue-100">Peran aktif: <strong>${UI.esc(APP_CONFIG.ROLES[user?.role]?.label || user?.role)}</strong></div>`;
     el.classList.remove('hidden');
-  }
-
-  async function switchDemoRole(u, p) {
-    document.getElementById('role-switcher-dropdown').classList.add('hidden');
-    await Store.login(u, p);
-    refreshHeaderMeta();
-    navigate('dashboard');
-    UI.toast(`Beralih ke akun demo: ${Store.getCurrentUser()?.nama}`, 'info');
   }
 
   function openQuickSearch() {
@@ -440,7 +386,6 @@ window.App = (() => {
   return {
     state,
     init,
-    quickLogin,
     handleLogin,
     logout,
     navigate,
@@ -452,7 +397,6 @@ window.App = (() => {
     toggleMobileSidebar,
     toggleUserMenu,
     toggleRoleMenu,
-    switchDemoRole,
     openQuickSearch,
     runQuickSearch,
     openConfigModal,
