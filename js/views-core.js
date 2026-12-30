@@ -344,11 +344,35 @@ window.ViewsCore = (() => {
     return items.map(x => `<option value="${x.id}" ${x.id === selectedId ? 'selected' : ''}>${UI.esc(x.kode)} — ${UI.esc(x.nama)}</option>`).join('');
   }
 
+  // Kode otomatis: sama dengan kode induknya; IKK diberi nomor urut IKK.01
+  function buatKodeIndikator(jenis, objekId, id) {
+    const db = Store.getDB();
+    if (jenis === 'IKK') {
+      const no = db.MASTER_INDIKATOR.filter(x => x.id !== id)
+        .reduce((m, x) => Math.max(m, Number((String(x.kode).match(/^ikk\.(\d+)$/i) || [])[1] || 0)), 0) + 1;
+      return `IKK.${String(no).padStart(2, '0')}`;
+    }
+    const daftar = { IKU_TUJUAN: db.TUJUAN, IKU_SASARAN: db.SASARAN, PROGRAM: db.PROGRAM, KEGIATAN: db.KEGIATAN, SUBKEGIATAN: db.SUBKEGIATAN }[jenis] || [];
+    return String(daftar.find(x => x.id === objekId)?.kode || '').trim();
+  }
+
+  function isiKodeIndikator() {
+    const el = document.getElementById('mi-kode');
+    const jenis = document.getElementById('mi-jenis').value;
+    const objek = jenis === 'IKK' ? '' : document.getElementById('mi-objek').value;
+    const id = el.dataset.id;
+    const lama = Store.getDB().MASTER_INDIKATOR.find(x => x.id === id);
+    // indikator lama tetap memakai kodenya selama klasifikasi dan induk tidak diubah
+    const tetap = lama && Store.normalizeJenisIndikator(lama) === jenis && (lama.objek_id || '') === objek;
+    el.value = tetap ? lama.kode : buatKodeIndikator(jenis, objek, id);
+  }
+
   function onIndikatorJenisChange() {
     const jenis = document.getElementById('mi-jenis').value;
     const objEl = document.getElementById('mi-objek');
     objEl.innerHTML = buildObjekOptions(jenis, '');
     objEl.disabled = jenis === 'IKK';
+    isiKodeIndikator();
   }
 
   function openIndikatorModal(id = null) {
@@ -366,8 +390,8 @@ window.ViewsCore = (() => {
       body: `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Unik Indikator *</label>
-            <input id="mi-kode" value="${UI.esc(ind.kode)}" placeholder="Mis. IKU-03 / SUB-02-02" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"/>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Indikator (otomatis)</label>
+            <input id="mi-kode" data-id="${UI.esc(id || '')}" value="${UI.esc(ind.kode)}" readonly placeholder="Terisi otomatis" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm"/>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Klasifikasi Indikator *</label>
@@ -377,7 +401,7 @@ window.ViewsCore = (() => {
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Melekat pada Objek Kinerja (IKK berdiri sendiri)</label>
-            <select id="mi-objek" ${ind.jenis === 'IKK' ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+            <select id="mi-objek" onchange="ViewsCore.isiKodeIndikator()" ${ind.jenis === 'IKK' ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
               ${buildObjekOptions(ind.jenis, ind.objek_id)}
             </select>
           </div>
@@ -440,6 +464,7 @@ window.ViewsCore = (() => {
         <button type="button" onclick="ViewsCore.saveIndikator('${id || ''}')" class="px-4 py-2 rounded-xl bg-[#2b4fa8] hover:bg-[#22408c] text-white text-xs font-semibold">Simpan Indikator</button>
       `
     });
+    if (!id) isiKodeIndikator();
   }
 
   async function saveIndikator(id) {
@@ -463,7 +488,7 @@ window.ViewsCore = (() => {
 
     // MST-06: Cegah duplikasi kode atau nama persis sama pada jenis & objek yang sama
     const dupKode = db.MASTER_INDIKATOR.find(x => x.id !== id && x.kode.toLowerCase() === kode.toLowerCase());
-    if (dupKode) return UI.toast(`Kode indikator "${kode}" sudah digunakan oleh indikator lain.`, 'error');
+    if (dupKode && jenis === 'IKK') return UI.toast(`Kode indikator "${kode}" sudah digunakan oleh indikator lain.`, 'error');
     const dupNama = db.MASTER_INDIKATOR.find(x => x.id !== id && x.jenis === jenis && x.objek_id === objek_id && x.nama.toLowerCase() === nama.toLowerCase());
     if (dupNama) return UI.toast('Indikator serupa sudah tercatat pada objek kinerja ini (mencegah duplikasi ganda).', 'error');
 
@@ -1828,6 +1853,7 @@ window.ViewsCore = (() => {
     setMasterSearch,
     setMasterJenis,
     onIndikatorJenisChange,
+    isiKodeIndikator,
     openIndikatorModal,
     saveIndikator,
     openIndikatorDetail,
