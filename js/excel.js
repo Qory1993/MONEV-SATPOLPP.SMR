@@ -69,6 +69,32 @@ window.ExcelIO = (() => {
     XLSX.writeFile(wb, `${modul}_emonev_${App.state.tahun}.xlsx`);
   }
 
+  // Hanya ekspor (semua peran): isinya sama dengan yang boleh dilihat di halaman Pengukuran
+  function eksporPengukuran(filterStatus) {
+    const db = Store.getDB();
+    const { tahun, periodeId } = App.state;
+    const periode = db.PERIODE.find(p => p.id === periodeId);
+    const pimpinan = Store.getCurrentUser()?.role === 'PIMPINAN';
+    const cocok = x => String(x.tahun) === tahun && x.periode_id === periodeId;
+    const baris = db.MASTER_INDIKATOR.filter(i => pimpinan || Store.canAccessIndicatorForInput(i)).map(ind => {
+      const pj = db.PEJABAT.find(p => p.id === Store.getActivePJRecord(ind.id)?.pejabat_id);
+      const target = db.TARGET_INDIKATOR.find(t => t.indikator_id === ind.id && cocok(t));
+      const real = db.REALISASI_INDIKATOR.find(r => r.indikator_id === ind.id && cocok(r));
+      const docs = db.DOKUMEN_PENDUKUNG.filter(d => real ? d.realisasi_id === real.id : d.indikator_id === ind.id && cocok(d));
+      const hasil = Calc.hitungCapaian(ind, target?.target_nilai, real?.realisasi_nilai);
+      return {
+        status: real?.status || 'Belum Dilaporkan',
+        isi: [teks(ind.kode), ind.nama, ind.satuan, pj?.jabatan || '', pj?.nama || '', target?.target_nilai ?? '', real?.realisasi_nilai ?? '',
+          hasil.computable ? Number(hasil.capaian.toFixed(2)) : '', hasil.computable ? hasil.predikat.label : hasil.statusKhusus,
+          real?.status || 'Belum Dilaporkan', docs.map(d => d.nama_file).join('; '), real?.keterangan || '', real?.catatan_verifikator || '']
+      };
+    }).filter(r => filterStatus === 'ALL' || r.status === filterStatus).map(r => r.isi);
+
+    const wb = XLSX.utils.book_new();
+    lembar(wb, 'Pengukuran', ['Kode', 'Nama Indikator', 'Satuan', 'Jabatan PJ', 'Nama PJ', 'Target', 'Realisasi', 'Capaian (%)', 'Predikat', 'Status', 'Bukti Dukung', 'Keterangan', 'Catatan Verifikator'], baris);
+    XLSX.writeFile(wb, `pengukuran_emonev_${tahun}_${periode?.kode || 'periode'}.xlsx`);
+  }
+
   function baca(wb, nama, mentah) {
     if (!wb.Sheets[nama]) return [];
     return XLSX.utils.sheet_to_json(wb.Sheets[nama], { defval: '', raw: Boolean(mentah) })
@@ -109,5 +135,5 @@ window.ExcelIO = (() => {
     }
   }
 
-  return { tombol, ekspor, impor };
+  return { tombol, ekspor, eksporPengukuran, impor };
 })();

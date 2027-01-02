@@ -848,6 +848,8 @@ window.ViewsCore = (() => {
             <h1 class="text-lg font-bold text-slate-800">Input Realisasi &amp; Bukti Dukung</h1>
             <p class="text-xs text-slate-500">Periode: <strong>${UI.esc(periodeObj?.nama || '-')} ${tahun}</strong> · Tenggat: <strong>${UI.formatDate(periodeObj?.tenggat)}</strong></p>
           </div>
+          <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="ExcelIO.eksporPengukuran('${localState.realFilterStatus}')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">Unduh Excel</button>
           <select onchange="ViewsCore.setRealFilter(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">
             <option value="ALL">Semua Status</option>
             <option value="Belum Dilaporkan" ${localState.realFilterStatus === 'Belum Dilaporkan' ? 'selected' : ''}>Belum Dilaporkan</option>
@@ -856,6 +858,7 @@ window.ViewsCore = (() => {
             <option value="Dikembalikan untuk Perbaikan" ${localState.realFilterStatus === 'Dikembalikan untuk Perbaikan' ? 'selected' : ''}>Dikembalikan</option>
             <option value="Terverifikasi" ${localState.realFilterStatus === 'Terverifikasi' ? 'selected' : ''}>Terverifikasi</option>
           </select>
+          </div>
         </div>
 
         <div class="card-esakip overflow-hidden">
