@@ -86,6 +86,7 @@ function doPost(e) {
       savePejabat: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _saveSimpleEntity(user, 'PEJABAT', 'PJB', payload, ['nama', 'nip', 'jabatan', 'jenjang', 'unit_id', 'aktif']); },
       saveUnitKerja: function () { _requireRole(user, ['ADMIN']); return _saveSimpleEntity(user, 'UNIT_KERJA', 'UNIT', payload, ['kode', 'nama', 'singkatan', 'warna', 'aktif']); },
       deletePeriode: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _deletePeriode(user, payload); },
+      importData: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _importData(user, payload); },
       savePeriode: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _savePeriode(user, payload); },
       saveUser: function () { _requireRole(user, ['ADMIN']); return _saveUser(user, payload); },
       savePengaturan: function () { _requireRole(user, ['ADMIN', 'SUBBAG_PROGRAM']); return _savePengaturan(user, payload); }
@@ -493,6 +494,147 @@ function _deletePeriode(user, p) {
     _deleteById(ss, 'PERIODE', p.id);
     _writeAudit(ss, user, 'DELETE', 'PERIODE', p.id, 'Menghapus periode ' + p.id);
     return true;
+  });
+}
+
+// ===== Impor Excel: semua baris divalidasi dulu; kalau ada yang salah, tidak ada yang ditulis =====
+function _importData(user, p) {
+  return _withLock(function (ss) {
+    if (!p.rows || !p.rows.length || p.rows.length > 2000) throw new Error('Jumlah baris harus 1 sampai 2000.');
+    var salah = [], tulis = {}, n = { baru: 0, diubah: 0 };
+    function simpan(tabel, obj) { (tulis[tabel] = tulis[tabel] || {})[obj.id] = obj; }
+    function gagal(r, pesan) { salah.push(r.baris + ': ' + pesan); }
+    function sama(a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); }
+
+    if (p.modul === 'struktur') _imporStruktur(ss, p.rows, simpan, gagal, sama, n);
+    else if (p.modul === 'indikator') _imporIndikator(ss, p.rows, simpan, gagal, sama, n);
+    else if (p.modul === 'target') _imporTarget(ss, p, simpan, gagal, sama, n);
+    else throw new Error('Jenis impor tidak dikenali.');
+
+    if (salah.length) {
+      throw new Error(salah.slice(0, 10).join('\n') + (salah.length > 10 ? '\n... dan ' + (salah.length - 10) + ' kesalahan lain' : ''));
+    }
+    Object.keys(tulis).forEach(function (tabel) {
+      var baris = Object.keys(tulis[tabel]).map(function (id) { return _toDb(tabel, tulis[tabel][id]); });
+      _sb('post', tabel.toLowerCase() + '?on_conflict=id', baris, { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      delete _cache[tabel];
+    });
+    _writeAudit(ss, user, 'IMPORT', p.modul.toUpperCase(), '', 'Impor Excel: ' + n.baru + ' baru, ' + n.diubah + ' diubah');
+    return n;
+  });
+}
+
+// Gabungkan nilai baru ke data lama; dicatat hanya kalau memang berubah
+function _gabung(tabel, lama, baru, prefix, simpan, n) {
+  var hasil = Object.assign({}, lama || { id: _uid(prefix), aktif: true }, baru);
+  var berubah = !lama || Object.keys(baru).some(function (k) { return String(lama[k]) !== String(baru[k]); });
+  if (berubah) {
+    simpan(tabel, hasil);
+    n[lama ? 'diubah' : 'baru']++;
+  }
+  return hasil;
+}
+
+function _imporStruktur(ss, rows, simpan, gagal, sama, n) {
+  var induk = { SASARAN: ['TUJUAN', 'tujuan_id'], PROGRAM: ['SASARAN', 'sasaran_id'], KEGIATAN: ['PROGRAM', 'program_id'], SUBKEGIATAN: ['KEGIATAN', 'kegiatan_id'] };
+  var unit = _readTable(ss, 'UNIT_KERJA');
+  var data = {};
+  ['TUJUAN', 'SASARAN', 'PROGRAM', 'KEGIATAN', 'SUBKEGIATAN'].forEach(function (tipe) {
+    data[tipe] = _readTable(ss, tipe);
+    rows.filter(function (r) { return r.tipe === tipe; }).forEach(function (r) {
+      var lama = r.id ? data[tipe].filter(function (x) { return x.id === r.id; })[0] : null;
+      if (r.id && !lama) return gagal(r, 'ID tidak ditemukan. Kosongkan ID untuk data baru.');
+      if (!r.kode || !r.nama) return gagal(r, 'Kode dan Nama wajib diisi.');
+      var kembar = data[tipe].some(function (x) { return x !== lama && sama(x.kode, r.kode); });
+      if (kembar && (!lama || !sama(lama.kode, r.kode))) return gagal(r, 'Kode ' + r.kode + ' sudah dipakai.');
+      var baru = { kode: r.kode, nama: r.nama };
+      if (induk[tipe] && (r.induk || !lama)) {
+        var i = data[induk[tipe][0]].filter(function (x) { return sama(x.kode, r.induk); })[0];
+        if (!i) return gagal(r, 'Kode Induk "' + r.induk + '" tidak ditemukan.');
+        baru[induk[tipe][1]] = i.id;
+      }
+      if (r.unit) {
+        var u = unit.filter(function (x) { return sama(x.singkatan, r.unit); })[0];
+        if (!u) return gagal(r, 'Unit "' + r.unit + '" tidak ada di Daftar Unit.');
+        baru.unit_id = u.id;
+      }
+      var hasil = _gabung(tipe, lama, baru, tipe.slice(0, 3), simpan, n);
+      if (lama) Object.assign(lama, hasil); else data[tipe].push(hasil);
+    });
+  });
+}
+
+function _imporIndikator(ss, rows, simpan, gagal, sama, n) {
+  var tabel = { IKU_TUJUAN: 'TUJUAN', IKU_SASARAN: 'SASARAN', PROGRAM: 'PROGRAM', KEGIATAN: 'KEGIATAN', SUBKEGIATAN: 'SUBKEGIATAN', IKK: null };
+  var metode = ['MAXIMIZE', 'MINIMIZE', 'MINIMIZE_RATIO', 'EXACT'];
+  var semua = _readTable(ss, 'MASTER_INDIKATOR');
+  var noIkk = semua.reduce(function (m, x) {
+    var c = String(x.kode).match(/^ikk\.(\d+)$/i);
+    return c ? Math.max(m, Number(c[1])) : m;
+  }, 0);
+
+  rows.forEach(function (r) {
+    var lama = r.id ? semua.filter(function (x) { return x.id === r.id; })[0] : null;
+    if (r.id && !lama) return gagal(r, 'ID tidak ditemukan. Kosongkan ID untuk data baru.');
+    if (!(r.jenis in tabel)) return gagal(r, 'Klasifikasi tidak dikenali (lihat lembar Pilihan).');
+    if (!r.nama || !r.satuan) return gagal(r, 'Nama Indikator dan Satuan wajib diisi.');
+    var m = r.metode || (lama ? lama.metode_hitung : 'MAXIMIZE');
+    if (metode.indexOf(m) === -1) return gagal(r, 'Metode Hitung tidak dikenali.');
+    var induk = null;
+    if (tabel[r.jenis]) {
+      induk = _readTable(ss, tabel[r.jenis]).filter(function (x) { return sama(x.kode, r.induk); })[0];
+      if (!induk) return gagal(r, 'Kode Induk "' + r.induk + '" tidak ditemukan pada ' + tabel[r.jenis] + '.');
+    }
+    var baru = { jenis: r.jenis, objek_id: induk ? induk.id : '', nama: r.nama, satuan: r.satuan, metode_hitung: m };
+    var pindah = !lama || lama.objek_id !== baru.objek_id || (r.jenis === 'IKK') !== (lama.jenis === 'IKK');
+    if (pindah) baru.kode = induk ? induk.kode : 'IKK.' + ('0' + (++noIkk)).slice(-2);
+    if (!lama) Object.assign(baru, { id: _uid('IND'), aktif: true, presisi_desimal: 2, batas_min: 0, batas_max: 100, aturan_pembulatan: 'round', riwayat_json: '[]' });
+    _gabung('MASTER_INDIKATOR', lama, baru, 'IND', simpan, n);
+  });
+}
+
+function _imporTarget(ss, p, simpan, gagal, sama, n) {
+  var tahun = String(p.tahun);
+  var periode = _readTable(ss, 'PERIODE').filter(function (x) { return String(x.tahun) === tahun; });
+  var indikator = _readTable(ss, 'MASTER_INDIKATOR');
+  var pejabat = _readTable(ss, 'PEJABAT');
+  var pjAktif = _readTable(ss, 'PENANGGUNG_JAWAB').filter(function (x) { return String(x.aktif) !== 'false'; });
+  var target = _readTable(ss, 'TARGET_INDIKATOR');
+  var hariIni = Utilities.formatDate(new Date(), 'Asia/Makassar', 'yyyy-MM-dd');
+  function angka(v) { return v === '' ? null : Number(String(v).replace(',', '.')); }
+
+  p.rows.forEach(function (r) {
+    var ind = indikator.filter(function (x) { return x.id === r.id; })[0];
+    if (!ind) return gagal(r, 'ID indikator tidak ditemukan.');
+    var tahunan = angka(r.tahunan), tw = r.tw.map(angka);
+    if ([tahunan].concat(tw).some(function (v) { return v !== null && !isFinite(v); })) return gagal(r, 'Target harus berupa angka tanpa pemisah ribuan.');
+
+    if (r.jabatan) {
+      var pj = pejabat.filter(function (x) { return sama(x.jabatan, r.jabatan); })[0];
+      if (!pj) return gagal(r, 'Jabatan "' + r.jabatan + '" tidak ada di Daftar Pejabat.');
+      var sekarang = pjAktif.filter(function (x) { return x.indikator_id === ind.id; });
+      if (!sekarang.some(function (x) { return x.pejabat_id === pj.id; })) {
+        sekarang.forEach(function (x) { simpan('PENANGGUNG_JAWAB', Object.assign({}, x, { aktif: false, selesai_berlaku: hariIni })); });
+        simpan('PENANGGUNG_JAWAB', { id: _uid('PJ'), indikator_id: ind.id, pejabat_id: pj.id, unit_id: pj.unit_id,
+          mulai_berlaku: sekarang.length ? hariIni : tahun + '-01-01', selesai_berlaku: '', aktif: true, catatan: 'Impor Excel' });
+        n[sekarang.length ? 'diubah' : 'baru']++;
+      }
+    }
+
+    if (tahunan === null && tw.every(function (v) { return v === null; })) return;
+    var lamaSemua = target.filter(function (x) { return x.indikator_id === ind.id && String(x.tahun) === tahun; });
+    var setahun = tahunan !== null ? tahunan : (lamaSemua.length ? Number(lamaSemua[0].target_tahunan) : null);
+    if (setahun === null) return gagal(r, 'Target Tahunan wajib diisi.');
+    ['TW1', 'TW2', 'TW3', 'TW4', 'THN'].forEach(function (kode, i) {
+      var per = periode.filter(function (x) { return x.kode === kode; })[0];
+      if (!per) { if (i < 4 && tw[i] !== null) gagal(r, 'Periode ' + kode + ' ' + tahun + ' belum dibuat.'); return; }
+      var lama = lamaSemua.filter(function (x) { return x.periode_id === per.id; })[0];
+      var nilai = kode === 'THN' ? setahun : tw[i];
+      if (nilai === null && !lama) return;
+      var baru = { indikator_id: ind.id, tahun: tahun, periode_id: per.id, target_tahunan: setahun };
+      if (nilai !== null) baru.target_nilai = nilai;
+      _gabung('TARGET_INDIKATOR', lama, baru, 'TGT', simpan, n);
+    });
   });
 }
 

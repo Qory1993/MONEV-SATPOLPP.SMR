@@ -69,6 +69,7 @@ window.ViewsCore = (() => {
             <h1 class="text-lg font-bold text-slate-800">Master Struktur Kinerja</h1>
             <p class="text-xs text-slate-500">Pengelolaan Tujuan, Sasaran, Program, Kegiatan, dan Subkegiatan sesuai dokumen kinerja berlaku.</p>
           </div>
+          ${ExcelIO.tombol('struktur')}
           ${canEdit ? `
             <button type="button" onclick="ViewsCore.openStrukturModal('${t}')" class="px-4 py-2 rounded-xl bg-[#2b4fa8] hover:bg-[#22408c] text-white text-xs font-semibold shadow-2xs transition">
               + Tambah ${tabs.find(x => x.key === t)?.label}
@@ -250,6 +251,7 @@ window.ViewsCore = (() => {
             <h1 class="text-lg font-bold text-slate-800">Master Indikator Kinerja</h1>
             <p class="text-xs text-slate-500">Master indikator dikelola Subbagian Program; PJ memilih dari master dan tidak membuat indikator baru.</p>
           </div>
+          ${ExcelIO.tombol('indikator')}
           ${canEdit ? `
             <button type="button" onclick="ViewsCore.openIndikatorModal()" class="px-4 py-2 rounded-xl bg-[#2b4fa8] hover:bg-[#22408c] text-white text-xs font-semibold transition">
               + Tambah Master Indikator
@@ -596,6 +598,7 @@ window.ViewsCore = (() => {
             <h1 class="text-lg font-bold text-slate-800">Target Kinerja &amp; Penetapan PJ</h1>
             <p class="text-xs text-slate-500">Periode aktif: <strong>${UI.esc(periodeObj?.nama || '-')} ${tahun}</strong> · Penetapan PJ dilakukan sesuai SK/penugasan instansi (Eselon I–IV).</p>
           </div>
+          ${ExcelIO.tombol('target')}
         </div>
 
         <div class="card-esakip overflow-hidden">
