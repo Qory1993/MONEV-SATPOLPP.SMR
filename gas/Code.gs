@@ -380,9 +380,41 @@ function _readPartial(user, names) {
   return out;
 }
 
+// Tahun anggaran dan periode tahun berjalan + tahun depan dibuat otomatis bila belum ada.
+// Data yang sudah ada tidak diubah.
+function _siapkanTahun() {
+  var sekarang = Number(Utilities.formatDate(new Date(), 'Asia/Makassar', 'yyyy'));
+  var daftar = [['TW1', 'Triwulan I'], ['TW2', 'Triwulan II'], ['TW3', 'Triwulan III'], ['TW4', 'Triwulan IV'], ['THN', 'Tahunan']];
+  [sekarang, sekarang + 1].forEach(function (angka) {
+    var tahun = String(angka);
+    var adaTahun = _readTable(null, 'TAHUN_ANGGARAN').some(function (t) { return String(t.tahun) === tahun; });
+    if (!adaTahun) {
+      _tambahBilaBelumAda('TAHUN_ANGGARAN', 'tahun', [{ tahun: tahun, label: 'Tahun Anggaran ' + tahun, aktif: true }]);
+    }
+    var semua = _readTable(null, 'PERIODE');
+    var kurang = daftar.map(function (d, i) {
+      if (semua.some(function (x) { return String(x.tahun) === tahun && x.kode === d[0]; })) return null;
+      // tenggat meniru periode yang sama di tahun sebelumnya, digeser satu tahun
+      var lalu = semua.filter(function (x) { return String(x.tahun) === String(angka - 1) && x.kode === d[0]; })[0];
+      var m = lalu && String(lalu.tenggat).match(/^(\d{4})(-\d{2}-\d{2})/);
+      return { id: 'PER-' + tahun + '-' + d[0], tahun: tahun, kode: d[0], nama: d[1], urutan: i + 1,
+        tenggat: m ? (Number(m[1]) + 1) + m[2] : tahun + '-12-31', aktif: true };
+    }).filter(Boolean);
+    if (kurang.length) _tambahBilaBelumAda('PERIODE', 'id', kurang);
+  });
+}
+
+// Aman bila dua pengguna memuat bersamaan: baris yang sudah ada diabaikan
+function _tambahBilaBelumAda(tabel, kunci, baris) {
+  _sb('post', tabel.toLowerCase() + '?on_conflict=' + kunci, baris.map(function (r) { return _toDb(tabel, r); }),
+    { Prefer: 'resolution=ignore-duplicates,return=minimal' });
+  delete _cache[tabel];
+}
+
 function _handleBootstrap(user) {
   var ss = _getSpreadsheet();
   _prefetch(Object.keys(SHEETS));
+  try { _siapkanTahun(); } catch (e) { console.error(e); } // jangan sampai menggagalkan muat data
   var pengRows = _readTable(ss, 'PENGATURAN');
   var pengaturan = {};
   pengRows.forEach(function (r) { pengaturan[r.key] = r.value; });
